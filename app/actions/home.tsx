@@ -95,6 +95,7 @@ export function HomePage(handle: Handle<HomePageProps>) {
 
 const landingShellStyles = css({
   position: "relative",
+  isolation: "isolate",
   minHeight: "100vh",
   background: colors.bg,
   color: colors.fg,

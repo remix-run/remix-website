@@ -1,5 +1,4 @@
 import { clientEntry, css, on, type Handle } from "remix/component";
-import * as popover from "@remix-run/ui/popover";
 import * as select from "@remix-run/ui/select";
 
 import { visuallyHiddenStyle } from "../../../../ui/public/css-mixins.ts";
@@ -140,33 +139,35 @@ function PackageRunnerSelect(
           <PackageRunnerSelectValue runner={handle.props.runner} />
           <Icon name="chevron-d" mix={[chevronStyles]} />
         </button>
-        <popover.Context>
-          <div mix={[popoverSurfaceStyles, select.popover()]}>
-            <div mix={[optionListStyles, select.list()]}>
-              {PACKAGE_RUNNERS.map((runner) => (
-                <div
-                  key={runner.value}
-                  mix={[
-                    optionStyles,
-                    select.option({
-                      label: runner.label,
-                      textValue: runner.label,
-                      value: runner.value,
-                    }),
-                  ]}
-                >
-                  <PackageRunnerIcon runner={runner} />
-                  <span>{runner.label}</span>
-                  <Icon
-                    name="check-mark"
-                    data-runner-check=""
-                    mix={[optionCheckStyles]}
-                  />
-                </div>
-              ))}
+        <select.Portal>
+          <select.PopoverContext>
+            <div mix={[select.popover(), popoverSurfaceStyles]}>
+              <div mix={[optionListStyles, select.list()]}>
+                {PACKAGE_RUNNERS.map((runner) => (
+                  <div
+                    key={runner.value}
+                    mix={[
+                      optionStyles,
+                      select.option({
+                        label: runner.label,
+                        textValue: runner.label,
+                        value: runner.value,
+                      }),
+                    ]}
+                  >
+                    <PackageRunnerIcon runner={runner} />
+                    <span>{runner.label}</span>
+                    <Icon
+                      name="check-mark"
+                      data-runner-check=""
+                      mix={[optionCheckStyles]}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-        </popover.Context>
+          </select.PopoverContext>
+        </select.Portal>
       </select.Context>
     );
   };
@@ -177,14 +178,18 @@ const shellStyles = css({
   marginTop: "8px",
 });
 
-const commandBarStyles = css({
-  // Shared by the trigger and the popover so the selected option lands exactly
-  // on top of the trigger, in the same colors, when the list opens.
+// Shared by the command bar and the portaled popover so the selected option
+// lands directly on top of the trigger in the same dimensions and colors.
+const runnerSelectVars = {
   "--runner-trigger-width": "116px",
   "--runner-row-height": "56px",
   "--runner-trigger-bg": "rgba(255, 255, 255, 0.035)",
   "--runner-trigger-highlight-bg":
     "color-mix(in srgb, var(--brand-cycle, #2dacf9) 12%, rgba(255, 255, 255, 0.04))",
+} as const;
+
+const commandBarStyles = css({
+  ...runnerSelectVars,
   width: "100%",
   // Row height plus the top and bottom borders.
   minHeight: "calc(var(--runner-row-height) + 2px)",
@@ -199,11 +204,6 @@ const commandBarStyles = css({
   overflow: "visible",
   position: "relative",
   isolation: "isolate",
-  // The glass backdrop lives on a pseudo-element, not the bar. A backdrop-filter
-  // on the bar would make it the containing block for `position: fixed`
-  // descendants, and the popover renders there for its first frame before it
-  // reaches the top layer: it would flash at the wrong spot, and focusing it
-  // would scroll the page.
   "&::before": {
     content: '""',
     position: "absolute",
@@ -287,6 +287,7 @@ const chevronStyles = css({
 });
 
 const popoverSurfaceStyles = css({
+  ...runnerSelectVars,
   position: "fixed",
   inset: "auto",
   // Covers the trigger column exactly: the left border sits on the command
@@ -296,7 +297,6 @@ const popoverSurfaceStyles = css({
   margin: "0",
   padding: "0",
   boxSizing: "border-box",
-  display: "none",
   flexDirection: "column",
   minHeight: "0",
   border: `1px solid ${colors.line}`,
@@ -309,22 +309,23 @@ const popoverSurfaceStyles = css({
   // not a layer floating above it.
   overflow: "hidden",
   opacity: "0",
-  transition: "opacity 140ms ease, overlay 140ms ease, display 140ms ease",
-  transitionBehavior: "allow-discrete",
-  "&:popover-open": {
+  transition: "opacity 140ms ease",
+  "&[data-open]": {
     display: "flex",
+  },
+  "&[data-state='open']": {
     opacity: "1",
   },
-  "&:not(:popover-open)": {
+  "&[data-state='closed']": {
     pointerEvents: "none",
   },
-  "&::backdrop": {
-    background: "transparent",
-  },
   "@starting-style": {
-    "&:popover-open": {
+    "&[data-state='open']": {
       opacity: "0",
     },
+  },
+  [breakpointMedia.sm]: {
+    "--runner-trigger-width": "128px",
   },
   "@media (prefers-reduced-motion: reduce)": {
     transition: "none",

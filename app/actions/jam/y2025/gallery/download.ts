@@ -25,7 +25,7 @@ export async function jam2025GalleryDownloadHandler({ request }: AppContext) {
     quality: 90,
   });
 
-  let upstreamResponse = await fetch(downloadSrc);
+  let upstreamResponse = await fetch(downloadSrc, { signal: request.signal });
   if (!upstreamResponse.ok || !upstreamResponse.body) {
     return new Response("Unable to download photo", {
       status: 502,

@@ -114,7 +114,6 @@ const mobileMenuItemStyles = css({
 const mobileMenuStyles = css({
   position: "fixed",
   inset: "auto",
-  display: "none",
   flexDirection: "column",
   alignItems: "stretch",
   gap: "4px",
@@ -124,13 +123,10 @@ const mobileMenuStyles = css({
   background: "transparent",
   color: "inherit",
   overflow: "visible",
-  "&::backdrop": {
-    background: "transparent",
-  },
-  "&:popover-open": {
+  "&[data-open]": {
     display: "flex",
   },
-  "&:not(:popover-open)": {
+  "&[data-state='closed']": {
     pointerEvents: "none",
   },
 });
@@ -192,6 +188,7 @@ export function LandingNav(
   let scrollFrame = 0;
   let activeIndexRef: { current: number } = { current: 0 };
   let scrollYRef: { current: number } = { current: 0 };
+  let mobileMenuId = `${handle.id}-menu`;
 
   function setMenuOpen(next: boolean) {
     if (menuOpen === next) return;
@@ -289,7 +286,7 @@ export function LandingNav(
               type="button"
               aria-label={menuOpen ? "Close menu" : "Open menu"}
               aria-expanded={menuOpen}
-              aria-controls="mobile-nav-menu"
+              aria-controls={mobileMenuId}
               mix={[
                 navItemStyles,
                 mobileToggleStyles,
@@ -312,32 +309,34 @@ export function LandingNav(
                 "menu"
               )}
             </button>
-            <nav
-              id="mobile-nav-menu"
-              aria-label="Primary"
-              mix={[
-                mobileMenuStyles,
-                popover.surface({
-                  open: menuOpen,
-                  closeOnAnchorClick: false,
-                  onHide: () => setMenuOpen(false),
-                }),
-              ]}
-            >
-              {NAV_ITEMS.map((item) => (
-                <a
-                  key={item.key}
-                  href={item.href}
-                  mix={[
-                    navItemStyles,
-                    mobileMenuItemStyles,
-                    on<HTMLAnchorElement>("click", () => setMenuOpen(false)),
-                  ]}
-                >
-                  {item.label}
-                </a>
-              ))}
-            </nav>
+            <popover.SurfaceContext>
+              <nav
+                id={mobileMenuId}
+                aria-label="Primary"
+                mix={[
+                  popover.surface({
+                    open: menuOpen,
+                    closeOnAnchorClick: false,
+                    onHide: () => setMenuOpen(false),
+                  }),
+                  mobileMenuStyles,
+                ]}
+              >
+                {NAV_ITEMS.map((item) => (
+                  <a
+                    key={item.key}
+                    href={item.href}
+                    mix={[
+                      navItemStyles,
+                      mobileMenuItemStyles,
+                      on<HTMLAnchorElement>("click", () => setMenuOpen(false)),
+                    ]}
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </nav>
+            </popover.SurfaceContext>
           </div>
         </popover.Context>
       </header>
