@@ -40,12 +40,17 @@ export async function submitNewsletter(
   }
 
   try {
-    await subscribeToNewsletter(result.value.email, result.value.tags);
+    await subscribeToNewsletter(
+      result.value.email,
+      result.value.tags,
+      request.signal,
+    );
     return createSubscriptionResponse(request, render, {
       ok: true,
       error: null,
     });
   } catch (error) {
+    if (request.signal.aborted) throw error;
     throw new NewsletterSubscriptionError(
       error,
       createSubscriptionResponse(
@@ -178,7 +183,11 @@ function getNewsletterSubscribeFrameContext(
     : null;
 }
 
-async function subscribeToNewsletter(email: string, tags: number[]) {
+async function subscribeToNewsletter(
+  email: string,
+  tags: number[],
+  signal?: AbortSignal,
+) {
   if (process.env.NODE_ENV === "development") {
     await new Promise((resolve) => setTimeout(resolve, 750));
     return;
@@ -203,6 +212,7 @@ async function subscribeToNewsletter(email: string, tags: number[]) {
       email,
       tags,
     }),
+    signal,
   });
 
   if (!response.ok) {

@@ -11,8 +11,8 @@ importers:
   .:
     dependencies:
       "@remix-run/ui":
-        specifier: 0.14.0
-        version: 0.14.0
+        specifier: 0.15.0
+        version: 0.15.0
       "@shopify/storefront-api-client":
         specifier: 1.0.10
         version: 1.0.10
@@ -59,8 +59,8 @@ importers:
         specifier: 11.1.2
         version: 11.1.2
       remix:
-        specifier: 3.3.0
-        version: 3.3.0(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1)
+        specifier: 3.4.0
+        version: 3.4.0(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1)
       satori:
         specifier: 0.26.0
         version: 0.26.0
@@ -1595,95 +1595,95 @@ packages:
         integrity: sha512-ygVYpSz7uc7Wg72Ty0rN29J9Qtna30BVwwHF8K/M8WcSt28peoe8jRAAivUQe+7haSizemwUL3E7UxTCBycW9w==,
       }
 
-  "@remix-run/assets@1.0.3":
+  "@remix-run/assets@1.0.4":
     resolution:
       {
-        integrity: sha512-rS2R/IGbqbY2ypaM/ieRoDgFmv7xo7rOvnPGSqRDDbbtpfljQB756thwyGBEasn3sKAnrzNNwBxRoMijK0XO6g==,
+        integrity: sha512-CQoa4rEgm4JLzSYdQSHc/+JK8a6PUdkkIFylP2l8SKUQgE7Rnjp+xMHsO5Y4p7zLuT/gelS2NdkRpSDhFSVApQ==,
       }
 
-  "@remix-run/async-context-middleware@1.0.1":
+  "@remix-run/async-context-middleware@1.0.2":
     resolution:
       {
-        integrity: sha512-EDZimyaLBRMAi14yzX9dMLzGdmB77FqxIQ1uMbuU2697ItpNBcjGAcqemgV5k0bmc9z9TSf7lNmGn3BNTWkEHA==,
+        integrity: sha512-MKBNx5Z3suBIXZ+csjHMXu1k+cd/FCtuFoSNBmuUDuk55IB425PhGsW9cl7/2jxX8gSkkJMmq+xUnvrEYhRINw==,
       }
 
-  "@remix-run/auth-middleware@1.0.2":
+  "@remix-run/auth-middleware@1.0.3":
     resolution:
       {
-        integrity: sha512-Hrx6JxP6VsMt18NZEP/e068oiVb3IYY/rP44lIyeeD+ce9tsieS5AGUNgoZ8o5HIG981n5n7fh2rXC2eaW3mXQ==,
+        integrity: sha512-t0zdTtgE4L6KQbq7R8TFs+zTNUux7loZCtKJSgqx2JF5D05MUR4cDiSfVfCsN1IXIHo2y8pDcIAP7NVzQJQhLg==,
       }
 
-  "@remix-run/auth@1.0.2":
+  "@remix-run/auth@1.0.3":
     resolution:
       {
-        integrity: sha512-u1I5/idekRvSh3TmwXEyuTRXbMBrGTP6zBGD3K1d9CFoKrWXFjHG8btMcup5Wj/pIzeiZ2iLhLw/s8XaJnksaQ==,
+        integrity: sha512-jgBFyy246rJjST/hHKJAaNrsSIlJI7fO6Jswdq00cXN+evgOzHq7fbYnIV1Xx8w3GdZ+hD0yqVpX1ta/U1CyKw==,
       }
 
-  "@remix-run/cli@1.0.3":
+  "@remix-run/cli@1.0.4":
     resolution:
       {
-        integrity: sha512-AYS07ohj/NMH+6wnJo0byHlCIxC1ljj+bVNFNv/nEqIUpsAk8lL77Ru1dsr1cVGxthtaBMtTW4ArnJadUGyyLQ==,
+        integrity: sha512-FcHhmLjCvkJ7UwW8mL70usRM7mCKFMmje8kjI02A7UWS73Bc78zNTEZFJxOXu2tCrswSEne3wUJG08LliAWCIQ==,
       }
-    engines: { node: ">=24.3.0" }
+    engines: { bun: ">=1.4.3", node: ">=24.3.0" }
 
-  "@remix-run/component-hmr@1.0.2":
+  "@remix-run/component-hmr@1.0.3":
     resolution:
       {
-        integrity: sha512-TBqEzLfS/dm+gsQbYfTAeYbOCUmwoHeiojLWgzt/TlXikfj+RF+rMFO4eCiQsebjAfUAd3HNcctW3e1pCZCIww==,
-      }
-
-  "@remix-run/component@1.3.0":
-    resolution:
-      {
-        integrity: sha512-myId7o6wr5ZmoO1hrmwgTTO6j1tR6ubcekN9SvLpwk1x7dJkvrfSbkzBmYcyOiYoan4nm0Ft87yJ6OT0CvH3oQ==,
+        integrity: sha512-e38HpynFQs7WEosYSFhgaQOfs1maXiQ0f09qdpMEmxwQgphV1d46ginVUq7D5bKSExj50mJppS1xumKCvE3ClQ==,
       }
 
-  "@remix-run/compression-middleware@1.0.3":
+  "@remix-run/component@1.4.0":
     resolution:
       {
-        integrity: sha512-OrSNwTGw92ujeSQQBAc7pHB4wmslTGE5iUB+kj5mzi+4x4wNExN1oZDGiUvDNlhzzjte9P8/5+FrYd0LHwPGdQ==,
+        integrity: sha512-zpE8fmZCn++76sew391ALTh7KHdAGjJBjnb8yzxAFF4w79iJu0U1C8UXhhxd6cJnTRg2gY768fjJ55E7dsec5Q==,
       }
 
-  "@remix-run/cookie@1.0.3":
+  "@remix-run/compression-middleware@1.0.4":
     resolution:
       {
-        integrity: sha512-nKccxKcTJ9Tx3NPWn2W+pa1oBEo1L8OVKbBwoP9m+SblEs6WzOhVS+FQP6CmO/q99agNezpTaCm3Y1Pu8BrcNw==,
+        integrity: sha512-sO38ktftQOrny3HIAOfGQAj4QJLx2nmCphmY1YEoFb0DybRD3AuK6qzCYiVxqMRTQfla8e6Y4Kewg/DrmPtXPg==,
       }
 
-  "@remix-run/cop-middleware@1.0.1":
+  "@remix-run/cookie@1.0.4":
     resolution:
       {
-        integrity: sha512-inNTKhsQkT+iCH3mqX7KsyVFF1GpgI6OKGrMod2EMFYmJcXTBuhgLYQRks41F0kLZqtG/Q3oIZCDq8uCZVWWxw==,
+        integrity: sha512-cZAixAHIRSNW76ckgf9INdgyd3iutVN5L3wy4WA7uu+ypmwfig3BuhO9XrVk05p3uLqfZWjprbLLVpm0F7kycQ==,
       }
 
-  "@remix-run/cors-middleware@1.0.3":
+  "@remix-run/cop-middleware@1.0.2":
     resolution:
       {
-        integrity: sha512-QX21X92usB3f6EyElNImXb5HWc24uy+HbEuD/B0IHdtNXT8PwUEjTDgvxKEeCEHDJRHm1FPDy+JEU0ym18BjCg==,
+        integrity: sha512-tOBU7jbDhAgJDvaaTX7SyjctYMx/+SHfSBZLpPlkPvsTD9BHlCnoxDy8LE/khtW10KlBm4XT2Gj1vflyPmU08A==,
       }
 
-  "@remix-run/csp-middleware@1.0.1":
+  "@remix-run/cors-middleware@1.0.4":
     resolution:
       {
-        integrity: sha512-cxNNvW6VPNgZsw78l1rQTcZqpVnOKmdIJlE2F3ChC+jSiEjnlqDJU4hB2JmbgHT2HgI6liu3zhOLJDTYWqw2GQ==,
+        integrity: sha512-SAJGhJl4jXolkVfryBoscnQROd9rCsT4dj5k8HXsFm0+SeskK3i2iq+LdRW0ppIVvZlUAszEvY65eam0a4T0ug==,
       }
 
-  "@remix-run/csrf-middleware@1.0.2":
+  "@remix-run/csp-middleware@1.0.2":
     resolution:
       {
-        integrity: sha512-OdJntL1+4lj+DLBHmijhKU9eb8feu0sb3whyk+FoQfPbZ541sBq47CubCE+6TPbKy/2shgJm0xmZFNu566FW4g==,
+        integrity: sha512-f0fn5iFcXncl2KnRdjt23DeABM0JnSEJIcXie+KAae7ODDGBKHsSkoII3KTuoIrqa1tXMveI8m9o4O0WSMnAyw==,
       }
 
-  "@remix-run/data-schema@1.0.1":
+  "@remix-run/csrf-middleware@1.0.3":
     resolution:
       {
-        integrity: sha512-LaTgafuC23q8RyGb2g/FDl95qF0kxS4B5Mf2+yKTu+qH2PBH6bw6ybu/9ZhnoSihnzgYwVihN3Io0NJRJWkz3g==,
+        integrity: sha512-cLjzUOfDCnD6eZ3xAiHzYoiOAaUUQ8sbe4/KLbHUbQp3SoSVNPvdT1NYUFcTUbz+/KUWtklNVmp892LpsO+bwQ==,
       }
 
-  "@remix-run/data-table-mysql@1.1.0":
+  "@remix-run/data-schema@1.0.2":
     resolution:
       {
-        integrity: sha512-MWrwNqICeRiZbTFb3Te09ozWwq6095mPD0vbJ+vx3vh+ZGFMwXt88W6OVt1o8RaFAMifwP7xWZAvT+IamWh06g==,
+        integrity: sha512-+rXyxaaQiU+/n/+v90Xo5hcgsraqptirmSyPuNQv9kvHd/uBVqMu1yM+hphJnMxOCHSfFRVcwKaGsEKXv14m1Q==,
+      }
+
+  "@remix-run/data-table-mysql@1.1.1":
+    resolution:
+      {
+        integrity: sha512-0rXEv98KevuxwWuwxrFpSzIilWXrxb2AUBFHOJsR7aj8/gvFyTgYrlSK+57IaiqvZufgiWkZlFOs7gfRG1xWag==,
       }
     peerDependencies:
       mysql2: ^3.15.3
@@ -1691,10 +1691,10 @@ packages:
       mysql2:
         optional: true
 
-  "@remix-run/data-table-postgres@1.0.1":
+  "@remix-run/data-table-postgres@1.0.2":
     resolution:
       {
-        integrity: sha512-w30F+UH0xjhnPJlCeordjJRDammXxqRX6nnBWy00S8ESDg8YdFr1z/UimYJ3L3sbs+LiFFZ2yuqSkbIQTKrvog==,
+        integrity: sha512-hfoiMXPGtWm2Y12U/GWzGchOsAYq+U40PsDJo94tNWnhDY+xQKjTF4NrwVuUakOAqvWUd9V4w2F5uiNGdiHm3A==,
       }
     peerDependencies:
       pg: ^8.16.3
@@ -1702,64 +1702,64 @@ packages:
       pg:
         optional: true
 
-  "@remix-run/data-table-sqlite@1.1.0":
+  "@remix-run/data-table-sqlite@1.1.1":
     resolution:
       {
-        integrity: sha512-DTPfBkusMUg1ON+q67SPY+3+M3O7ZupYJbKTUDDxtFX1ohrs7ho//hbeOy7V1XEh3vhczCmSwWDGT51U9WP9Hw==,
+        integrity: sha512-/49+boTHckulYY+SeKZdAHf44f+XySA7UXRbEVh361eseUxdkbSol+67f9x12gij6HMrG0BZovmr9BlpadEDvg==,
       }
 
-  "@remix-run/data-table@1.1.0":
+  "@remix-run/data-table@1.2.0":
     resolution:
       {
-        integrity: sha512-2/TvnVjKck+ykIi2NLHeD8Q0tGlOTYEeh3RHOmxqvxJPp9KPuGEoR+JjawiavGPFpm3g9AsJqvoDLXMPwUMnuw==,
+        integrity: sha512-Ov3oyshbx6kWzavhOGSqkB6XN9WKs+ZwsIaNJWUGugyJwRTvclgvPlxWIWsGcYMNYRuhbKI7WR5VLVRDlC2V0Q==,
       }
 
-  "@remix-run/fetch-proxy@1.0.3":
+  "@remix-run/fetch-proxy@1.0.4":
     resolution:
       {
-        integrity: sha512-rjqBO4Pyf+3uVTDbtA2uwTX6kMH2LfTm+G2TaXuqeQzIku53QLdikKbgiTJD139NV04uSMTi9TzqOSXQPYf4NQ==,
+        integrity: sha512-XxcfTn3SaUI5LliIB6ZI39Kaj19i30HN9MqFkXIOOc50h9wieJtO3dDDaOEp/PFw8qkSLl23Xpdt4y/tnuwuVQ==,
       }
 
-  "@remix-run/fetch-router@1.0.1":
+  "@remix-run/fetch-router@1.1.0":
     resolution:
       {
-        integrity: sha512-H/XUqYS0SqLy9Vs2l+7/wrWfA85wOfdpwtTnnmw/7RD7rgX8/8VaGN7Rua03MLjY5fAV70HtHwynWqGp4/LwtQ==,
+        integrity: sha512-dUDVAFUz815tpRcX4qjQqw3ndBVb6DvNEDMbbg3DoZ5iursUbJZVSdgvkECjMtX8syBoCaz4qKQv8UedS0UQwg==,
       }
 
-  "@remix-run/file-storage-s3@1.1.1":
+  "@remix-run/file-storage-s3@1.1.2":
     resolution:
       {
-        integrity: sha512-ZOdCiXLkYvKCBmZGHacY7nv3diXz6rn1+o5hx9Gp7QoJ1h82nObfKU450f7SdWXRcXLzfALtgUG9aAwZUjNNbA==,
+        integrity: sha512-PsFWHLo46QEYGWNE2lZvh93AoClTNfCNMlGnYhTCP+/GByzcTcIZabjV5iYbiSitN0U4KnPNBdRshsl0B4LXmg==,
       }
 
-  "@remix-run/file-storage@1.0.1":
+  "@remix-run/file-storage@1.0.2":
     resolution:
       {
-        integrity: sha512-Jj8/7UqYBl60jkxJehsYXA70gS8nmQlaA0SX36MzS/9tXTs/tSe6VPjCdZBewISkBZaPUg9DzyRitF2C+wUwSA==,
+        integrity: sha512-Zq14Tze3Pf6g4MGSZrCnsud8N4C+NdRSW+Z8sSVfkkvKfU7cD8uMZURqmPNJUuxiYyVU0lgrIO1Q0K55TfomHw==,
       }
 
-  "@remix-run/form-data-middleware@1.1.2":
+  "@remix-run/form-data-middleware@1.1.3":
     resolution:
       {
-        integrity: sha512-nMN2uut/r5DPlviIuRplTSR9ZjXd5YJ/v+fp91RzDeo+qcWs6FNCoX0WllnHIIvcgIHoiS0a9IQSx4Um6b/pIA==,
+        integrity: sha512-LI+5FBGLH7Pxckily0N2O4jjUbopmqdEzrJTmW/1mz27DdFnloGL33sT4NeUJApmTOg0kKRNNIaep3fBkNBSRA==,
       }
 
-  "@remix-run/form-data-parser@1.1.2":
+  "@remix-run/form-data-parser@1.1.3":
     resolution:
       {
-        integrity: sha512-E/Ks42fsu1O474mm/IqoYjhqoEozreR+HWv+UT0RVIebLpNiaCisc0R5oE6Sloz9BfC/4iaJ+CRdiYdU4n/t0Q==,
+        integrity: sha512-ycOM0nheWA7h4PNsIOS9bXpeovpAJGQkBXdzPG9M6Crys6+vdD91/ldyk9l1JVu+mf63iGiQsMn+oZabALR5nA==,
       }
 
-  "@remix-run/fs@1.0.0":
+  "@remix-run/fs@1.0.1":
     resolution:
       {
-        integrity: sha512-LW8oPMgyG075h/Dbq0tIrAHIYnR+gb/1RKYVNQQECij7dCua/mviHuSwGcTB73xSH+OKreSYDxxSgvvemK56Ig==,
+        integrity: sha512-Dt/BsGRKFTJRrJ/7iZKitkt4WTHBL+RwrRjWXR0Vohafwavf84jz6ELYPYk9wmuIucSflXVzCBzb7Tv7fJGTVw==,
       }
 
-  "@remix-run/headers@1.1.1":
+  "@remix-run/headers@1.1.2":
     resolution:
       {
-        integrity: sha512-pIUErNdqYYx8zCVqMcLfZbrXC8BDufMliG2wvaYy57LJKz5OvkYHrqXl5yMlDcM/dac+DpM36A4nOzGx60ZfGg==,
+        integrity: sha512-ZBRBUQ0n7aXW+wP0ZQQwxUPBCRnrtYsNXWXC4kmrSnVfFYOZ9mjODR8ZR7vaMmtcUf1ub6inZhMUlh3Xbz/pLA==,
       }
 
   "@remix-run/html-template@1.0.0":
@@ -1768,35 +1768,36 @@ packages:
         integrity: sha512-XX2VgVMf4d8Mk3bvcDkHqHQEfXLjny8SE5QApXaTbc7F2BpuQbtTVji2d8Aqlo7U4V5ZGOPZqdbGhwjI2Iknqw==,
       }
 
-  "@remix-run/lazy-file@5.0.8":
+  "@remix-run/lazy-file@5.0.9":
     resolution:
       {
-        integrity: sha512-ZnmFucfv4tDgkXt8RA51NhfL7KUMoDiJ/yZP2cw/qMgSDYSGLWsnwiCOwSKL+aMEy6eHeY2pvP3KxKPBLfVh8g==,
+        integrity: sha512-KPK+pAgdNyLPCWgOo7bhPmbxPevG9yEXdHueFt0QT3GBpRDRv1A9AmAiWLGuvcASIOf4LkT3xyZQKHkUQj9K6w==,
       }
 
-  "@remix-run/logger-middleware@1.0.1":
+  "@remix-run/logger-middleware@1.0.2":
     resolution:
       {
-        integrity: sha512-IXU2dwgp4gNhfu7RqmxafFmYs/4Rh79tWH91JMtfFa/iN0y2ep1qSR3nziFgR2baI1c5BdEV+qZbShgrS+uNxg==,
+        integrity: sha512-HTZfvKkS6Y8xDCGkYO5v/m+gghFwcWbeIJN/qInHHZMg70i2nivQDBs8mVEdc179k+s5tAGP3PnpQZ2x8eS+qw==,
       }
 
-  "@remix-run/method-override-middleware@1.0.1":
+  "@remix-run/method-override-middleware@1.0.2":
     resolution:
       {
-        integrity: sha512-MN/2afh6yVbm6ip61cH3REc0kodiA7Iq8QZi8l67tdP2HlImt0nKIq20ExUtjVp7BUcGXhbLQG5wBkhhMXoneQ==,
+        integrity: sha512-+ksqlL/9GdRlbGJvXX/RjEkgJPA3eu6a5VPsy3tuLgUs4/Bgu8KORPpJlrqTORRL+6IwDx35QccEiEdoa9+Wbg==,
       }
 
-  "@remix-run/mime@1.0.0":
+  "@remix-run/mime@1.0.1":
     resolution:
       {
-        integrity: sha512-oOPL/TMsNIbfNpSzjtZhTmIeqfgCYM3mQOYs13UsHKTmgLRgKfiNz4B1q/SN3juhCrtPwDwjwUEx1Vn8vp9SEg==,
+        integrity: sha512-TbE0l+/zBdh1hgwO02M+nF2NfwyQYH6nVNeqW0z8QAnPhbpvqCkEtpMqUtdLWgAE2nKrwgOsNLiptEU0W6fNFg==,
       }
 
-  "@remix-run/multipart-parser@1.1.2":
+  "@remix-run/multipart-parser@1.1.3":
     resolution:
       {
-        integrity: sha512-LECkecmc1rmiF73uYxzoBLZOlLX+gTKmYz05yVgxljp+ePrjynKGVtniT797Tc5uo8gBRtoRqpkESmXAm0s8Ng==,
+        integrity: sha512-1Uqf732H75dYLCr1TAl8Iohy3QO86WU7SC5zZrOqqQYfgIKBCd+Z+2q/rO21XpwqjPYGLdOCHnQep96xdRsCUA==,
       }
+    engines: { bun: ">=1.4.3" }
 
   "@remix-run/multiple-import-maps-polyfill@1.0.2":
     resolution:
@@ -1804,47 +1805,47 @@ packages:
         integrity: sha512-ixqLrvllKHxek3yaGbt2//XjFs/vpZAgtGT/H/MFutZZwFS+TLb85hObnLeizDELTBL9DiWYDxhI7JKLbPGmng==,
       }
 
-  "@remix-run/node-fetch-server@1.0.1":
+  "@remix-run/node-fetch-server@1.1.0":
     resolution:
       {
-        integrity: sha512-g3mcqTVDyg/i/mW4YJVt8N3bkw5zmhC45dqYPqL7O4eohAm8kT7ROxkc7Oo/9xkNjjBh6ijFbkuKgf8bNffnUg==,
+        integrity: sha512-sNE3nIfTI3eUI30uxfNk6Ed9Tb+spmvBFO4vWCExVxgI62r+5uJR0dE1cx2AYu4rfsq5Smq7NtPRYu+XPB0aug==,
       }
 
-  "@remix-run/node-hmr@1.0.1":
+  "@remix-run/node-hmr@1.0.2":
     resolution:
       {
-        integrity: sha512-OBcaZ94yUGWRF90VyQNEXJAUBHJWfFzkaD8n0S+3wPPpKxe1tcf2EVXgzVWFW2iSQsUdHkINN/64O3HbIGbSKg==,
+        integrity: sha512-QRothuf0onp4AykdAmqERvxg7c1cHGy0WVqKzuo3A6NTVDc6wMPOh/hfc+4oxJFQzg7VG9wwlpjUNiBKlZvUXQ==,
       }
 
-  "@remix-run/node-tsx@1.0.0":
+  "@remix-run/node-tsx@1.0.1":
     resolution:
       {
-        integrity: sha512-K/HBHJLDLBpZFB0cBSjuqXdDeE6Q5m/S2yq3Xdzpcc6pDPEmKbmajsF0s8S+6aJnaujye58lnX4hfwVZXXWQCg==,
+        integrity: sha512-0quco2j6nfP6+feO6niJGpO6QBT/YftBOiJbJMM8mG3VMeD23y2tiMGX+kTk8/u8gdru954uItcO1NO5B8ez4w==,
       }
     engines: { node: ">=24.3.0" }
 
-  "@remix-run/render-middleware@1.1.1":
+  "@remix-run/render-middleware@1.1.2":
     resolution:
       {
-        integrity: sha512-FOAuYWqjCjwu/9UUV7fhbGDRecf3SkYfg5kE0dsiLCiFMExVGGgabbXvFVR+EHXQesn5KN8tXrbDKKUdu+IsRw==,
+        integrity: sha512-6FIL9ECevlI+vldLYyBBCWl+63kaVIKtx85bYVF2qnrN5+fGHd/rWowG9Z3tIDjP2W7flK+ovnuu7Bmyoq0qXA==,
       }
 
-  "@remix-run/response@1.0.3":
+  "@remix-run/response@1.0.4":
     resolution:
       {
-        integrity: sha512-uq/1JbZ8FaUyZhL+atu48gRNLg4dOrwp0071yjANfKTv50kSTtq0y8gha/Rmpeja5S6P+eRIr9yZz9XGHmGf3A==,
+        integrity: sha512-0m/600Sper0m7iuVamL/uoIWA8av4J56Ynb77h2PlieNbX+8hoN+H+A4qKiVVo3COvBcTEkfJc41BTkhutoMhw==,
       }
 
-  "@remix-run/route-pattern@1.0.0":
+  "@remix-run/route-pattern@1.1.0":
     resolution:
       {
-        integrity: sha512-EsI8J5AcDpnV76lGcpwPCqCN1Vj7X2eNPqgUr+RjInTsm4iTnrGzn0iIUxpUjQ5/Ba1cAd8CMMbsA2bjEjZiyQ==,
+        integrity: sha512-SPGwWtSOzTPIerrgBSe2+PuyeCwLk2r+FxvDNhON0xI2RVV5lfyypPyLlOGyUKImmKZjeU4gXNJpfXQ+RFxWyA==,
       }
 
-  "@remix-run/session-middleware@1.0.3":
+  "@remix-run/session-middleware@1.0.4":
     resolution:
       {
-        integrity: sha512-Z0ZaxUMU/Gi5LQLpyRXYA8i11B7SALdz5jZ3GrNEwEfStyqBR0PHpg3coQLRZRPPLzJ+QPI9gRz8Ah+BAjwKTA==,
+        integrity: sha512-G+JwBxBxLFuM7EbfZPUGg5yS15gV+aU67eREW3DKW2jW7tKlrbXb2OvD4wuG3Ygn4O5GPUx7dNsQdfUqw1HAZQ==,
       }
 
   "@remix-run/session-storage-memcache@1.0.1":
@@ -1870,16 +1871,16 @@ packages:
         integrity: sha512-EA3jOeD1nuUagYGbh4XT30QrUgszVnPyny0Lj0XiZB1r2HTM1H8nNLy7NymeMwYUJGkxuiALQgDium9DaxygQg==,
       }
 
-  "@remix-run/spa@1.0.3":
+  "@remix-run/spa@1.0.4":
     resolution:
       {
-        integrity: sha512-cPESgsnOc0rxKc8jJmCCetCZ1r3/o3PWvowHt3AIqhuR6LgqyPyWdTyqSb573+vu5r3A12XLUbUxrS5w3zMUZQ==,
+        integrity: sha512-2csPnSoGi0k3Cl0R1Ia/MJuvUTr1rdMcnuXpfdA/VnRpH7L5+kqhmqpWwolJBhnVuQu7cUbqmRraMNWyghcIBg==,
       }
 
-  "@remix-run/static-middleware@1.0.3":
+  "@remix-run/static-middleware@1.0.4":
     resolution:
       {
-        integrity: sha512-nZ/3Jh40KpWrFSSTxlFlKmpiZQ4+troM4H+C0tYGBEODsv5n7jMEOy5mQn6NZFRwNSvxOAUCZA40matCs1KJeg==,
+        integrity: sha512-pMJB5hzXkyMATrRITPb12srdmXQSXXue/BLe2y++BcH8Cx1saVz2RseUArfAytL5QNmcQyhp6KXK/hEER9uH8g==,
       }
 
   "@remix-run/tar-parser@1.0.1":
@@ -1894,22 +1895,22 @@ packages:
         integrity: sha512-3O310KO1kIlAx6S1plIQ0z8nM3zbuEQc13+QBLeHJZ6+zqBqQePu3M4U/JLodYqqnhNCVUN9xALMP8QHEOgdEg==,
       }
 
-  "@remix-run/test@1.2.0":
+  "@remix-run/test@1.2.1":
     resolution:
       {
-        integrity: sha512-OLJYYHmJw8MYCutVNNUyHgYaAzyjaKdmEOXrL4GfZzxSoBHwr7q5xot5hU+z/l91P6YqV/H4Yo6hDN+1WROQwA==,
+        integrity: sha512-4iJB7HIuMz4WiMkZqX+VGCh4G0aqJYPide6u/bdrIas23cJHVHKvgpWOEcA7CUfyAZvud7Ht/bj2/Q95Gqt1GQ==,
       }
-    engines: { node: ">=24.3.0" }
+    engines: { bun: ">=1.4.3", node: ">=24.3.0" }
     peerDependencies:
       playwright: ^1.60.0
     peerDependenciesMeta:
       playwright:
         optional: true
 
-  "@remix-run/ui@0.14.0":
+  "@remix-run/ui@0.15.0":
     resolution:
       {
-        integrity: sha512-UsmgSnD06qeRVSYpzaEQ9wHPlROg+ajTKPdecPtpza3yp9+qyZdVfwiVGALex1kbw9Xl2+U0JLwLcyWSkBGClA==,
+        integrity: sha512-v7ox0vSLuKS5YFhgywOy8RW8BDYPSPn28NS5y3WDHT6yho8Uc0QlumGA1TFD2HN68vleiagBOfeCqCNjcvKXSA==,
       }
 
   "@shikijs/core@4.5.0":
@@ -2082,6 +2083,27 @@ packages:
       {
         integrity: sha512-h8fgEd/DpoS9CBrjEQXR+dIDraopAEfu4wYVNY2tEPwk60stPWhvZMf4Foo5FakuQ7HFZoa8WceaWFervK2Ovg==,
       }
+
+  "@typescript-eslint/scope-manager@8.74.0":
+    resolution:
+      {
+        integrity: sha512-kpOdpu4CpWN5U38ox3f727DwWRBtUAVhyUJtqTBYe5gf2wYoxac7PgKP14txrxN7ICVtcjlLdzjqfRgpSnDKvQ==,
+      }
+    engines: { node: ^18.18.0 || ^20.9.0 || >=21.1.0 }
+
+  "@typescript-eslint/types@8.74.0":
+    resolution:
+      {
+        integrity: sha512-MpnMrJCVNpP1iVL8NiHkQZgQqIMBH5ewDGUPBh1pqQXwFtMFjsl1M03QcYPXmv6stCKEiF0PN7CGbU1ZbXFzEA==,
+      }
+    engines: { node: ^18.18.0 || ^20.9.0 || >=21.1.0 }
+
+  "@typescript-eslint/visitor-keys@8.74.0":
+    resolution:
+      {
+        integrity: sha512-XSZmOtMUbWCBIM+2BK134FyMFxmll1mW2mPLk/PSwYQYzGIPMgJAqL929U4qXVizLv7Xq5b7r41/o7Ombuwk0g==,
+      }
+    engines: { node: ^18.18.0 || ^20.9.0 || >=21.1.0 }
 
   "@ungap/structured-clone@1.3.1":
     resolution:
@@ -2294,6 +2316,13 @@ packages:
         integrity: sha512-/veY75JbMK4j1yjvuUxuVsiS/hr/4iHs9FTT6cgTexxdE0Ly/glccBAkloH/DofkjRbZU3bnoj38mOmhkZ0lHw==,
       }
     engines: { node: ">=12" }
+
+  eslint-visitor-keys@5.0.1:
+    resolution:
+      {
+        integrity: sha512-tD40eHxA35h0PEIZNeIjkHoDR4YjjJp34biM0mDvplBe//mB+IHCqHDGV7pxF+7MklTvighcCPPZC7ynWyjdTA==,
+      }
+    engines: { node: ^20.19.0 || ^22.13.0 || >=24 }
 
   extend@3.0.2:
     resolution:
@@ -3090,12 +3119,12 @@ packages:
         integrity: sha512-1OSmLd3awB/t8qdoEOMazZkNsfVTeY4fTsgzcQFdXNq8ToTN4ZGwrMnlda4K6smTFKD+GRV6O48i6Z4iKgPPpw==,
       }
 
-  remix@3.3.0:
+  remix@3.4.0:
     resolution:
       {
-        integrity: sha512-k5HSwHSp5c62zgSTGqvirluoOSZb/gW3Kwb22n11pK6P8b8IbzrU2dqEhzMkFg81SxPThUhTP9MwOc20N1tZVQ==,
+        integrity: sha512-RmtGuJ9yHlcdrbrpoisuMGb0nburHrFIVzL0CkP4HllzhfpOe2Lg5XJEuO87q/AqDVZi+PSqaj7WzqVCln1/Ow==,
       }
-    engines: { node: ">=24.3.0" }
+    engines: { bun: ">=1.4.3", node: ">=24.3.0" }
     hasBin: true
     peerDependencies:
       mysql2: ^3.15.3
@@ -3212,6 +3241,12 @@ packages:
         integrity: sha512-qpCAvRl9stuOHveKsn7HncJRvv501qIacKzQlO/+Lwxc9+0q2wLyv4Dfvt80/DPn2pqOBsJdDiogXGR9+OvwRw==,
       }
     engines: { node: ">=8" }
+
+  tabbable@6.5.2:
+    resolution:
+      {
+        integrity: sha512-XgdnB1nGU6KU4VgMnZPaZCx7M1hBrLyEiZYau2G2gq9UT0d7d4FUBlNX7vvPlm/B1vk1PjrzJBx9Lbv4fsqS9g==,
+      }
 
   three@0.184.0:
     resolution:
@@ -3920,12 +3955,12 @@ snapshots:
 
   "@remix-run/assert@1.0.0": {}
 
-  "@remix-run/assets@1.0.3(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)":
+  "@remix-run/assets@1.0.4(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)":
     dependencies:
       "@oxc-project/runtime": 0.121.0
-      "@remix-run/file-storage": 1.0.1
-      "@remix-run/headers": 1.1.1
-      "@remix-run/mime": 1.0.0
+      "@remix-run/file-storage": 1.0.2
+      "@remix-run/headers": 1.1.2
+      "@remix-run/mime": 1.0.1
       chokidar: 5.0.0
       es-module-lexer: 2.3.2
       get-tsconfig: 4.14.3
@@ -3941,29 +3976,29 @@ snapshots:
       - "@emnapi/core"
       - "@emnapi/runtime"
 
-  "@remix-run/async-context-middleware@1.0.1":
+  "@remix-run/async-context-middleware@1.0.2":
     dependencies:
-      "@remix-run/fetch-router": 1.0.1
+      "@remix-run/fetch-router": 1.1.0
 
-  "@remix-run/auth-middleware@1.0.2":
+  "@remix-run/auth-middleware@1.0.3":
     dependencies:
-      "@remix-run/fetch-router": 1.0.1
+      "@remix-run/fetch-router": 1.1.0
       "@remix-run/session": 1.0.1
 
-  "@remix-run/auth@1.0.2":
+  "@remix-run/auth@1.0.3":
     dependencies:
-      "@remix-run/fetch-router": 1.0.1
+      "@remix-run/fetch-router": 1.1.0
       "@remix-run/session": 1.0.1
 
-  "@remix-run/cli@1.0.3(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1)":
+  "@remix-run/cli@1.0.4(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1)":
     dependencies:
-      "@remix-run/assets": 1.0.3(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
-      "@remix-run/data-table": 1.1.0
-      "@remix-run/data-table-mysql": 1.1.0
-      "@remix-run/data-table-postgres": 1.0.1
-      "@remix-run/data-table-sqlite": 1.1.0
+      "@remix-run/assets": 1.0.4(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
+      "@remix-run/data-table": 1.2.0
+      "@remix-run/data-table-mysql": 1.1.1
+      "@remix-run/data-table-postgres": 1.0.2
+      "@remix-run/data-table-sqlite": 1.1.1
       "@remix-run/terminal": 1.0.0
-      "@remix-run/test": 1.2.0(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1)
+      "@remix-run/test": 1.2.1(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1)
       jsonc-parser: 3.3.1
       semver: 7.7.4
     transitivePeerDependencies:
@@ -3973,8 +4008,9 @@ snapshots:
       - pg
       - playwright
 
-  "@remix-run/component-hmr@1.0.2(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)":
+  "@remix-run/component-hmr@1.0.3(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)":
     dependencies:
+      "@typescript-eslint/scope-manager": 8.74.0
       magic-string: 0.30.21
       oxc-parser: 0.121.0(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
       source-map-js: 1.2.2
@@ -3982,121 +4018,121 @@ snapshots:
       - "@emnapi/core"
       - "@emnapi/runtime"
 
-  "@remix-run/component@1.3.0":
+  "@remix-run/component@1.4.0":
     dependencies:
       "@types/dom-navigation": 1.0.7
 
-  "@remix-run/compression-middleware@1.0.3":
+  "@remix-run/compression-middleware@1.0.4":
     dependencies:
-      "@remix-run/fetch-router": 1.0.1
-      "@remix-run/mime": 1.0.0
-      "@remix-run/response": 1.0.3
+      "@remix-run/fetch-router": 1.1.0
+      "@remix-run/mime": 1.0.1
+      "@remix-run/response": 1.0.4
 
-  "@remix-run/cookie@1.0.3":
+  "@remix-run/cookie@1.0.4":
     dependencies:
-      "@remix-run/headers": 1.1.1
+      "@remix-run/headers": 1.1.2
 
-  "@remix-run/cop-middleware@1.0.1":
+  "@remix-run/cop-middleware@1.0.2":
     dependencies:
-      "@remix-run/fetch-router": 1.0.1
+      "@remix-run/fetch-router": 1.1.0
 
-  "@remix-run/cors-middleware@1.0.3":
+  "@remix-run/cors-middleware@1.0.4":
     dependencies:
-      "@remix-run/fetch-router": 1.0.1
-      "@remix-run/headers": 1.1.1
+      "@remix-run/fetch-router": 1.1.0
+      "@remix-run/headers": 1.1.2
 
-  "@remix-run/csp-middleware@1.0.1":
+  "@remix-run/csp-middleware@1.0.2":
     dependencies:
-      "@remix-run/fetch-router": 1.0.1
-      "@remix-run/headers": 1.1.1
+      "@remix-run/fetch-router": 1.1.0
+      "@remix-run/headers": 1.1.2
 
-  "@remix-run/csrf-middleware@1.0.2":
+  "@remix-run/csrf-middleware@1.0.3":
     dependencies:
-      "@remix-run/fetch-router": 1.0.1
+      "@remix-run/fetch-router": 1.1.0
       "@remix-run/session": 1.0.1
 
-  "@remix-run/data-schema@1.0.1":
+  "@remix-run/data-schema@1.0.2":
     dependencies:
       "@standard-schema/spec": 1.1.0
 
-  "@remix-run/data-table-mysql@1.1.0":
+  "@remix-run/data-table-mysql@1.1.1":
     dependencies:
-      "@remix-run/data-table": 1.1.0
+      "@remix-run/data-table": 1.2.0
 
-  "@remix-run/data-table-postgres@1.0.1":
+  "@remix-run/data-table-postgres@1.0.2":
     dependencies:
-      "@remix-run/data-table": 1.1.0
+      "@remix-run/data-table": 1.2.0
 
-  "@remix-run/data-table-sqlite@1.1.0":
+  "@remix-run/data-table-sqlite@1.1.1":
     dependencies:
-      "@remix-run/data-table": 1.1.0
+      "@remix-run/data-table": 1.2.0
 
-  "@remix-run/data-table@1.1.0": {}
+  "@remix-run/data-table@1.2.0": {}
 
-  "@remix-run/fetch-proxy@1.0.3":
+  "@remix-run/fetch-proxy@1.0.4":
     dependencies:
-      "@remix-run/headers": 1.1.1
+      "@remix-run/headers": 1.1.2
 
-  "@remix-run/fetch-router@1.0.1":
+  "@remix-run/fetch-router@1.1.0":
     dependencies:
-      "@remix-run/route-pattern": 1.0.0
+      "@remix-run/route-pattern": 1.1.0
 
-  "@remix-run/file-storage-s3@1.1.1":
+  "@remix-run/file-storage-s3@1.1.2":
     dependencies:
-      "@remix-run/file-storage": 1.0.1
+      "@remix-run/file-storage": 1.0.2
       aws4fetch: 1.0.20
 
-  "@remix-run/file-storage@1.0.1":
+  "@remix-run/file-storage@1.0.2":
     dependencies:
-      "@remix-run/fs": 1.0.0
-      "@remix-run/lazy-file": 5.0.8
+      "@remix-run/fs": 1.0.1
+      "@remix-run/lazy-file": 5.0.9
 
-  "@remix-run/form-data-middleware@1.1.2":
+  "@remix-run/form-data-middleware@1.1.3":
     dependencies:
-      "@remix-run/fetch-router": 1.0.1
-      "@remix-run/form-data-parser": 1.1.2
-      "@remix-run/headers": 1.1.1
+      "@remix-run/fetch-router": 1.1.0
+      "@remix-run/form-data-parser": 1.1.3
+      "@remix-run/headers": 1.1.2
 
-  "@remix-run/form-data-parser@1.1.2":
+  "@remix-run/form-data-parser@1.1.3":
     dependencies:
-      "@remix-run/headers": 1.1.1
-      "@remix-run/multipart-parser": 1.1.2
+      "@remix-run/headers": 1.1.2
+      "@remix-run/multipart-parser": 1.1.3
 
-  "@remix-run/fs@1.0.0":
+  "@remix-run/fs@1.0.1":
     dependencies:
-      "@remix-run/lazy-file": 5.0.8
-      "@remix-run/mime": 1.0.0
+      "@remix-run/lazy-file": 5.0.9
+      "@remix-run/mime": 1.0.1
 
-  "@remix-run/headers@1.1.1": {}
+  "@remix-run/headers@1.1.2": {}
 
   "@remix-run/html-template@1.0.0": {}
 
-  "@remix-run/lazy-file@5.0.8":
+  "@remix-run/lazy-file@5.0.9":
     dependencies:
-      "@remix-run/mime": 1.0.0
+      "@remix-run/mime": 1.0.1
 
-  "@remix-run/logger-middleware@1.0.1":
+  "@remix-run/logger-middleware@1.0.2":
     dependencies:
-      "@remix-run/fetch-router": 1.0.1
+      "@remix-run/fetch-router": 1.1.0
       "@remix-run/terminal": 1.0.0
 
-  "@remix-run/method-override-middleware@1.0.1":
+  "@remix-run/method-override-middleware@1.0.2":
     dependencies:
-      "@remix-run/fetch-router": 1.0.1
+      "@remix-run/fetch-router": 1.1.0
 
-  "@remix-run/mime@1.0.0": {}
+  "@remix-run/mime@1.0.1": {}
 
-  "@remix-run/multipart-parser@1.1.2":
+  "@remix-run/multipart-parser@1.1.3":
     dependencies:
-      "@remix-run/headers": 1.1.1
+      "@remix-run/headers": 1.1.2
 
   "@remix-run/multiple-import-maps-polyfill@1.0.2":
     dependencies:
       es-module-lexer: 2.3.2
 
-  "@remix-run/node-fetch-server@1.0.1": {}
+  "@remix-run/node-fetch-server@1.1.0": {}
 
-  "@remix-run/node-hmr@1.0.1(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)":
+  "@remix-run/node-hmr@1.0.2(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)":
     dependencies:
       "@remix-run/terminal": 1.0.0
       chokidar: 5.0.0
@@ -4106,7 +4142,7 @@ snapshots:
       - "@emnapi/core"
       - "@emnapi/runtime"
 
-  "@remix-run/node-tsx@1.0.0(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)":
+  "@remix-run/node-tsx@1.0.1(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)":
     dependencies:
       get-tsconfig: 4.14.3
       oxc-transform: 0.121.0(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
@@ -4114,29 +4150,28 @@ snapshots:
       - "@emnapi/core"
       - "@emnapi/runtime"
 
-  "@remix-run/render-middleware@1.1.1(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)":
+  "@remix-run/render-middleware@1.1.2(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)":
     dependencies:
-      "@remix-run/assets": 1.0.3(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
-      "@remix-run/component": 1.3.0
-      "@remix-run/csp-middleware": 1.0.1
-      "@remix-run/fetch-router": 1.0.1
-      "@remix-run/response": 1.0.3
+      "@remix-run/assets": 1.0.4(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
+      "@remix-run/component": 1.4.0
+      "@remix-run/csp-middleware": 1.0.2
+      "@remix-run/fetch-router": 1.1.0
     transitivePeerDependencies:
       - "@emnapi/core"
       - "@emnapi/runtime"
 
-  "@remix-run/response@1.0.3":
+  "@remix-run/response@1.0.4":
     dependencies:
-      "@remix-run/headers": 1.1.1
+      "@remix-run/headers": 1.1.2
       "@remix-run/html-template": 1.0.0
-      "@remix-run/mime": 1.0.0
+      "@remix-run/mime": 1.0.1
 
-  "@remix-run/route-pattern@1.0.0": {}
+  "@remix-run/route-pattern@1.1.0": {}
 
-  "@remix-run/session-middleware@1.0.3":
+  "@remix-run/session-middleware@1.0.4":
     dependencies:
-      "@remix-run/cookie": 1.0.3
-      "@remix-run/fetch-router": 1.0.1
+      "@remix-run/cookie": 1.0.4
+      "@remix-run/fetch-router": 1.1.0
       "@remix-run/session": 1.0.1
 
   "@remix-run/session-storage-memcache@1.0.1":
@@ -4149,30 +4184,30 @@ snapshots:
 
   "@remix-run/session@1.0.1": {}
 
-  "@remix-run/spa@1.0.3(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)":
+  "@remix-run/spa@1.0.4(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)":
     dependencies:
-      "@remix-run/component": 1.3.0
-      "@remix-run/fetch-router": 1.0.1
-      "@remix-run/render-middleware": 1.1.1(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
+      "@remix-run/component": 1.4.0
+      "@remix-run/fetch-router": 1.1.0
+      "@remix-run/render-middleware": 1.1.2(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
     transitivePeerDependencies:
       - "@emnapi/core"
       - "@emnapi/runtime"
 
-  "@remix-run/static-middleware@1.0.3":
+  "@remix-run/static-middleware@1.0.4":
     dependencies:
-      "@remix-run/fetch-router": 1.0.1
-      "@remix-run/fs": 1.0.0
+      "@remix-run/fetch-router": 1.1.0
+      "@remix-run/fs": 1.0.1
       "@remix-run/html-template": 1.0.0
-      "@remix-run/mime": 1.0.0
-      "@remix-run/response": 1.0.3
+      "@remix-run/mime": 1.0.1
+      "@remix-run/response": 1.0.4
 
   "@remix-run/tar-parser@1.0.1": {}
 
   "@remix-run/terminal@1.0.0": {}
 
-  "@remix-run/test@1.2.0(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1)":
+  "@remix-run/test@1.2.1(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1)":
     dependencies:
-      "@remix-run/node-tsx": 1.0.0(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
+      "@remix-run/node-tsx": 1.0.1(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
       "@remix-run/terminal": 1.0.0
       es-module-lexer: 2.3.2
       esbuild: 0.27.7
@@ -4190,10 +4225,11 @@ snapshots:
       - "@emnapi/core"
       - "@emnapi/runtime"
 
-  "@remix-run/ui@0.14.0":
+  "@remix-run/ui@0.15.0":
     dependencies:
-      "@remix-run/component": 1.3.0
-      "@remix-run/data-schema": 1.0.1
+      "@remix-run/component": 1.4.0
+      "@remix-run/data-schema": 1.0.2
+      tabbable: 6.5.2
 
   "@shikijs/core@4.5.0":
     dependencies:
@@ -4297,6 +4333,18 @@ snapshots:
   "@types/unist@3.0.3": {}
 
   "@types/webxr@0.5.24": {}
+
+  "@typescript-eslint/scope-manager@8.74.0":
+    dependencies:
+      "@typescript-eslint/types": 8.74.0
+      "@typescript-eslint/visitor-keys": 8.74.0
+
+  "@typescript-eslint/types@8.74.0": {}
+
+  "@typescript-eslint/visitor-keys@8.74.0":
+    dependencies:
+      "@typescript-eslint/types": 8.74.0
+      eslint-visitor-keys: 5.0.1
 
   "@ungap/structured-clone@1.3.1": {}
 
@@ -4407,6 +4455,8 @@ snapshots:
   escape-html@1.0.3: {}
 
   escape-string-regexp@5.0.0: {}
+
+  eslint-visitor-keys@5.0.1: {}
 
   extend@3.0.2: {}
 
@@ -5162,57 +5212,57 @@ snapshots:
       mdast-util-to-markdown: 2.1.2
       unified: 11.0.5
 
-  remix@3.3.0(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1):
+  remix@3.4.0(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1):
     dependencies:
       "@remix-run/assert": 1.0.0
-      "@remix-run/assets": 1.0.3(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
-      "@remix-run/async-context-middleware": 1.0.1
-      "@remix-run/auth": 1.0.2
-      "@remix-run/auth-middleware": 1.0.2
-      "@remix-run/cli": 1.0.3(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1)
-      "@remix-run/component": 1.3.0
-      "@remix-run/component-hmr": 1.0.2(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
-      "@remix-run/compression-middleware": 1.0.3
-      "@remix-run/cookie": 1.0.3
-      "@remix-run/cop-middleware": 1.0.1
-      "@remix-run/cors-middleware": 1.0.3
-      "@remix-run/csp-middleware": 1.0.1
-      "@remix-run/csrf-middleware": 1.0.2
-      "@remix-run/data-schema": 1.0.1
-      "@remix-run/data-table": 1.1.0
-      "@remix-run/data-table-mysql": 1.1.0
-      "@remix-run/data-table-postgres": 1.0.1
-      "@remix-run/data-table-sqlite": 1.1.0
-      "@remix-run/fetch-proxy": 1.0.3
-      "@remix-run/fetch-router": 1.0.1
-      "@remix-run/file-storage": 1.0.1
-      "@remix-run/file-storage-s3": 1.1.1
-      "@remix-run/form-data-middleware": 1.1.2
-      "@remix-run/form-data-parser": 1.1.2
-      "@remix-run/fs": 1.0.0
-      "@remix-run/headers": 1.1.1
+      "@remix-run/assets": 1.0.4(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
+      "@remix-run/async-context-middleware": 1.0.2
+      "@remix-run/auth": 1.0.3
+      "@remix-run/auth-middleware": 1.0.3
+      "@remix-run/cli": 1.0.4(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1)
+      "@remix-run/component": 1.4.0
+      "@remix-run/component-hmr": 1.0.3(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
+      "@remix-run/compression-middleware": 1.0.4
+      "@remix-run/cookie": 1.0.4
+      "@remix-run/cop-middleware": 1.0.2
+      "@remix-run/cors-middleware": 1.0.4
+      "@remix-run/csp-middleware": 1.0.2
+      "@remix-run/csrf-middleware": 1.0.3
+      "@remix-run/data-schema": 1.0.2
+      "@remix-run/data-table": 1.2.0
+      "@remix-run/data-table-mysql": 1.1.1
+      "@remix-run/data-table-postgres": 1.0.2
+      "@remix-run/data-table-sqlite": 1.1.1
+      "@remix-run/fetch-proxy": 1.0.4
+      "@remix-run/fetch-router": 1.1.0
+      "@remix-run/file-storage": 1.0.2
+      "@remix-run/file-storage-s3": 1.1.2
+      "@remix-run/form-data-middleware": 1.1.3
+      "@remix-run/form-data-parser": 1.1.3
+      "@remix-run/fs": 1.0.1
+      "@remix-run/headers": 1.1.2
       "@remix-run/html-template": 1.0.0
-      "@remix-run/lazy-file": 5.0.8
-      "@remix-run/logger-middleware": 1.0.1
-      "@remix-run/method-override-middleware": 1.0.1
-      "@remix-run/mime": 1.0.0
-      "@remix-run/multipart-parser": 1.1.2
+      "@remix-run/lazy-file": 5.0.9
+      "@remix-run/logger-middleware": 1.0.2
+      "@remix-run/method-override-middleware": 1.0.2
+      "@remix-run/mime": 1.0.1
+      "@remix-run/multipart-parser": 1.1.3
       "@remix-run/multiple-import-maps-polyfill": 1.0.2
-      "@remix-run/node-fetch-server": 1.0.1
-      "@remix-run/node-hmr": 1.0.1(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
-      "@remix-run/node-tsx": 1.0.0(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
-      "@remix-run/render-middleware": 1.1.1(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
-      "@remix-run/response": 1.0.3
-      "@remix-run/route-pattern": 1.0.0
+      "@remix-run/node-fetch-server": 1.1.0
+      "@remix-run/node-hmr": 1.0.2(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
+      "@remix-run/node-tsx": 1.0.1(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
+      "@remix-run/render-middleware": 1.1.2(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
+      "@remix-run/response": 1.0.4
+      "@remix-run/route-pattern": 1.1.0
       "@remix-run/session": 1.0.1
-      "@remix-run/session-middleware": 1.0.3
+      "@remix-run/session-middleware": 1.0.4
       "@remix-run/session-storage-memcache": 1.0.1
       "@remix-run/session-storage-redis": 1.0.1
-      "@remix-run/spa": 1.0.3(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
-      "@remix-run/static-middleware": 1.0.3
+      "@remix-run/spa": 1.0.4(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)
+      "@remix-run/static-middleware": 1.0.4
       "@remix-run/tar-parser": 1.0.1
       "@remix-run/terminal": 1.0.0
-      "@remix-run/test": 1.2.0(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1)
+      "@remix-run/test": 1.2.1(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)(playwright@1.64.1)
     optionalDependencies:
       playwright: 1.64.1
     transitivePeerDependencies:
@@ -5305,6 +5355,8 @@ snapshots:
   supports-color@7.2.0:
     dependencies:
       has-flag: 4.0.0
+
+  tabbable@6.5.2: {}
 
   three@0.184.0: {}
 

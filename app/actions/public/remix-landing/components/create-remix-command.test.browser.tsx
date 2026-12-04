@@ -122,7 +122,7 @@ function getCopyButton(container: HTMLElement) {
 /** Clicks an option in the open menu and waits for the select to commit it. */
 async function chooseRunner(result: RenderResult, label: string) {
   let option = Array.from(
-    result.container.querySelectorAll<HTMLElement>('[role="option"]'),
+    document.querySelectorAll<HTMLElement>('[role="option"]'),
   ).find((option) => option.textContent?.trim() === label)!;
   let selected = new Promise<void>((resolve) => {
     getRunnerButton(result.container).addEventListener(

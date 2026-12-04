@@ -87,12 +87,12 @@ describe("LandingNav", () => {
       'button[aria-label="Choose a package runner"]',
     )!;
     await result.act(() => runnerButton.click());
-    let list = result.container.querySelector<HTMLElement>('[role="listbox"]')!;
+    let list = document.querySelector<HTMLElement>('[role="listbox"]')!;
     list.focus();
     await result.act(() => list.dispatchEvent(keydown("b")));
 
     let bunOption = Array.from(
-      result.container.querySelectorAll<HTMLElement>('[role="option"]'),
+      document.querySelectorAll<HTMLElement>('[role="option"]'),
     ).find((option) => option.textContent?.includes("Bun"))!;
     expect(bunOption.dataset.highlighted).toBe("true");
     await result.act(() => list.dispatchEvent(keydown("ArrowDown")));

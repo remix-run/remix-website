@@ -58,14 +58,13 @@ export const stackCategories = [
         label: "Request",
         title: "Receive a standard Request",
         body: "Your server adapter turns an incoming HTTP request into a Web Request, then hands it to the router. The Request remains the common language all the way through.",
-        code: `import { createRequestListener } from "remix/node-fetch-server"
+        code: `import { serve } from "remix/node-fetch-server"
 import { router } from "./app/router.ts"
 
-let server = http.createServer(
-  createRequestListener(router.fetch),
-)
-
-server.listen(3000)`,
+let server = await serve({
+  port: 3000,
+  fetch: router.fetch,
+})`,
       },
       {
         id: "routes",
@@ -857,18 +856,22 @@ import * as menu from "@remix-run/ui/menu"
   <button type="button" mix={[menu.trigger(), css({/*...*/})]}>
     Actions
   </button>
-  <div mix={[menu.popover(), css({/*...*/})]}>
-    <div mix={[menu.list(), css({/*...*/})]}>
-      <div mix={[menu.item({ name: "edit" }), css({/*...*/})]}>
-        Edit album
+  <menu.Portal>
+    <menu.PopoverContext>
+      <div mix={[menu.popover(), css({/*...*/})]}>
+        <div mix={[menu.list(), css({/*...*/})]}>
+          <div mix={[menu.item({ name: "edit" }), css({/*...*/})]}>
+            Edit album
+          </div>
+          <div mix={[menu.item({
+            name: "favorite", type: "checkbox", checked: true,
+          }), css({/*...*/})]}>
+            Favorite
+          </div>
+        </div>
       </div>
-      <div mix={[menu.item({
-        name: "favorite", type: "checkbox", checked: true,
-      }), css({/*...*/})]}>
-        Favorite
-      </div>
-    </div>
-  </div>
+    </menu.PopoverContext>
+  </menu.Portal>
 </menu.Context>`,
       },
       {
@@ -886,16 +889,20 @@ import * as combobox from "@remix-run/ui/combobox"
     placeholder="Search artists"
     mix={[combobox.input(), css({/*...*/})]}
   />
-  <div mix={[combobox.popover(), css({/*...*/})]}>
-    <div mix={[combobox.list(), css({/*...*/})]}>
-      <div mix={[combobox.option({
-        label: "Michael Jackson", value: "mj",
-      }), css({/*...*/})]}>Michael Jackson</div>
-      <div mix={[combobox.option({
-        label: "Quincy Jones", value: "qj",
-      }), css({/*...*/})]}>Quincy Jones</div>
-    </div>
-  </div>
+  <combobox.Portal>
+    <combobox.PopoverContext>
+      <div mix={[combobox.popover(), css({/*...*/})]}>
+        <div mix={[combobox.list(), css({/*...*/})]}>
+          <div mix={[combobox.option({
+            label: "Michael Jackson", value: "mj",
+          }), css({/*...*/})]}>Michael Jackson</div>
+          <div mix={[combobox.option({
+            label: "Quincy Jones", value: "qj",
+          }), css({/*...*/})]}>Quincy Jones</div>
+        </div>
+      </div>
+    </combobox.PopoverContext>
+  </combobox.Portal>
   <input mix={combobox.hiddenInput()} />
 </combobox.Context>`,
       },
@@ -918,12 +925,16 @@ function SelectValue(handle: Handle) {
   <button type="button" mix={[select.trigger(), css({/*...*/})]}>
     <SelectValue />
   </button>
-  <div mix={[select.popover(), css({/*...*/})]}>
-    <div mix={[select.list(), css({/*...*/})]}>
-      <div mix={[select.option({ label: "Vinyl", value: "vinyl" }), css({/*...*/})]}>Vinyl</div>
-      <div mix={[select.option({ label: "Digital", value: "digital" }), css({/*...*/})]}>Digital</div>
-    </div>
-  </div>
+  <select.Portal>
+    <select.PopoverContext>
+      <div mix={[select.popover(), css({/*...*/})]}>
+        <div mix={[select.list(), css({/*...*/})]}>
+          <div mix={[select.option({ label: "Vinyl", value: "vinyl" }), css({/*...*/})]}>Vinyl</div>
+          <div mix={[select.option({ label: "Digital", value: "digital" }), css({/*...*/})]}>Digital</div>
+        </div>
+      </div>
+    </select.PopoverContext>
+  </select.Portal>
   <input mix={select.hiddenInput()} />
 </select.Context>`,
       },
@@ -990,12 +1001,16 @@ function TrackInspector(handle: Handle) {
           void handle.update()
         })]}
       >Track details</button>
-      <aside mix={[css({/*...*/}), popover.surface({
-        open,
-        onHide() { open = false; void handle.update() },
-      })]}>
-        <TrackCredits />
-      </aside>
+      <popover.Portal>
+        <popover.SurfaceContext>
+          <aside mix={[css({/*...*/}), popover.surface({
+            open,
+            onHide() { open = false; void handle.update() },
+          })]}>
+            <TrackCredits />
+          </aside>
+        </popover.SurfaceContext>
+      </popover.Portal>
     </popover.Context>
   )
 }`,
