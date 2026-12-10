@@ -390,6 +390,9 @@ describe("Newsletter image route", () => {
     expect(response.headers.get("Content-Length")).toBe(
       String(pngImage().bytes.byteLength),
     );
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "default-src 'none'; sandbox",
+    );
     let body = await response.arrayBuffer();
     expect(body.byteLength).toBe(pngImage().bytes.byteLength);
   });

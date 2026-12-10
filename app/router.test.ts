@@ -153,9 +153,7 @@ describe("app router", () => {
     );
 
     expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe(
-      `http://localhost${routes.jam.index.href()}`,
-    );
+    expect(response.headers.get("Location")).toBe(routes.jam.index.href());
   });
 
   it("rejects protocol-relative-looking paths without redirecting", async () => {

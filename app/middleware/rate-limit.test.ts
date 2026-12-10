@@ -35,12 +35,30 @@ describe("rateLimit", () => {
       ],
       [{ "x-real-ip": '"198.51.100.2"' }, { "x-real-ip": "198.51.100.2" }],
       [
-        { "cf-connecting-ip": "192.0.2.3", "x-real-ip": "10.0.0.1" },
-        { "cf-connecting-ip": "192.0.2.3", "x-real-ip": "10.0.0.2" },
+        {
+          "fly-client-ip": "192.0.2.3",
+          "fastly-client-ip": "10.0.0.1",
+          "x-real-ip": "10.0.0.2",
+          "x-forwarded-for": "10.0.0.3",
+        },
+        {
+          "fly-client-ip": "192.0.2.3",
+          "fastly-client-ip": "10.0.0.4",
+          "x-real-ip": "10.0.0.5",
+          "x-forwarded-for": "10.0.0.6",
+        },
       ],
       [
-        { "true-client-ip": "[2001:db8::1]:443" },
-        { "true-client-ip": "2001:db8::1" },
+        {
+          "fastly-client-ip": "[2001:db8::1]:443",
+          "x-real-ip": "10.0.0.1",
+          "x-forwarded-for": "10.0.0.2",
+        },
+        {
+          "fastly-client-ip": "2001:db8::1",
+          "x-real-ip": "10.0.0.3",
+          "x-forwarded-for": "10.0.0.4",
+        },
       ],
       [
         { "x-forwarded-for": "::ffff:203.0.113.4" },
@@ -56,9 +74,66 @@ describe("rateLimit", () => {
       );
     }
 
+    // Untrusted CDN headers are ignored in favor of trusted/standard headers.
+    let untrustedHeaderRouter = createRateLimitedRouter({
+      max: 1,
+      windowMs: 60_000,
+    });
+    expect(
+      (
+        await request(untrustedHeaderRouter, "192.0.2.20", {
+          "cf-connecting-ip": "198.51.100.1",
+          "true-client-ip": "198.51.100.2",
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await request(untrustedHeaderRouter, "192.0.2.20", {
+          "cf-connecting-ip": "198.51.100.3",
+          "true-client-ip": "198.51.100.4",
+        })
+      ).status,
+    ).toBe(429);
+
     let router = createRateLimitedRouter({ max: 1, windowMs: 60_000 });
     expect((await request(router, "192.0.2.10")).status).toBe(200);
     expect((await request(router, "192.0.2.11")).status).toBe(200);
+  });
+
+  it("bounds tracked client entries with maxEntries", async (t) => {
+    let now = 1_000;
+    t.mock.method(Date, "now", () => now);
+
+    let router = createRateLimitedRouter({
+      max: 1,
+      windowMs: 1_000,
+      maxEntries: 2,
+    });
+
+    // Fill capacity with two active clients.
+    expect((await request(router, "10.0.0.1")).status).toBe(200);
+    now += 500;
+    expect((await request(router, "10.0.0.2")).status).toBe(200);
+
+    // Adding a third client while both are active evicts the oldest entry (10.0.0.1).
+    expect((await request(router, "10.0.0.3")).status).toBe(200);
+    expect((await request(router, "10.0.0.2")).status).toBe(429);
+    expect((await request(router, "10.0.0.1")).status).toBe(200);
+
+    // Expired entries are purged before evicting active entries.
+    let expiryRouter = createRateLimitedRouter({
+      max: 1,
+      windowMs: 1_000,
+      maxEntries: 2,
+    });
+    now = 10_000;
+    expect((await request(expiryRouter, "10.0.1.1")).status).toBe(200);
+    now = 10_500;
+    expect((await request(expiryRouter, "10.0.1.2")).status).toBe(200);
+    now = 11_001; // 10.0.1.1 expired; 10.0.1.2 still active.
+    expect((await request(expiryRouter, "10.0.1.3")).status).toBe(200);
+    expect((await request(expiryRouter, "10.0.1.2")).status).toBe(429);
   });
 
   it("opens a fresh quota window after the reset time", async (t) => {
@@ -104,6 +179,7 @@ describe("rateLimit", () => {
   it("rejects unusable limits", () => {
     expect(() => rateLimit({ max: 0 })).toThrow();
     expect(() => rateLimit({ windowMs: 0 })).toThrow();
+    expect(() => rateLimit({ maxEntries: 0 })).toThrow();
   });
 });
 

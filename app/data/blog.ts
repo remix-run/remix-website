@@ -110,6 +110,26 @@ export function getBlogPostListings(): Array<MarkdownPostListing> {
   return sortedListings;
 }
 
+export function getBlogPostOgData(slug: string): BlogPostOgData | null {
+  let posts = getPostContentsBySlug();
+  if (!Object.hasOwn(posts, slug)) return null;
+
+  let { attributes } = parseFrontmatter(posts[slug]);
+  assert(
+    isMarkdownPostFrontmatter(attributes),
+    `Invalid post frontmatter in ${slug}`,
+  );
+
+  return {
+    title: attributes.title,
+    dateDisplay: formatDate(attributes.date),
+    ogImage: attributes.ogImage,
+    authors: getValidAuthorNames(attributes.authors)
+      .map(getAuthor)
+      .filter((a): a is BlogAuthor => !!a),
+  };
+}
+
 export function getRawBlogPostMarkdown(slug: string): string {
   let contents = getPostContentsBySlug()[slug];
   if (!contents) {
@@ -188,10 +208,17 @@ interface MarkdownPost {
   html: string;
 }
 
-interface BlogAuthor {
+export interface BlogAuthor {
   name: string;
   title: string;
   avatar: string;
+}
+
+export interface BlogPostOgData {
+  title: string;
+  dateDisplay: string;
+  ogImage?: string;
+  authors: BlogAuthor[];
 }
 
 interface BlogPost extends Omit<MarkdownPost, "authors"> {

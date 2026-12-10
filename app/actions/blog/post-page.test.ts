@@ -52,6 +52,30 @@ describe("Blog post route", () => {
     expect(authorImage).toContain('sizes="(min-width: 768px) 56px, 40px"');
     expect(authorImage).toContain(`width="${authorAsset.width}"`);
     expect(authorImage).toContain(`height="${authorAsset.height}"`);
+    expect(html).toContain(
+      `property="og:image" content="http://localhost:3000${routes.blogOgImage.href({ slug: "remix-v2" })}"`,
+    );
+  });
+
+  it("uses the canonical origin for social metadata on non-local hosts", async () => {
+    let router = createRouteTestRouter();
+    router.map(routes.blog, blogController);
+
+    let response = await router.fetch(
+      new URL(
+        routes.blog.post.href({ slug: "remix-v2" }),
+        "https://staging.example",
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    let html = await response.text();
+    expect(html).toContain(
+      `property="og:url" content="https://remix.run${routes.blog.post.href({ slug: "remix-v2" })}"`,
+    );
+    expect(html).toContain(
+      `property="og:image" content="https://remix.run${routes.blogOgImage.href({ slug: "remix-v2" })}"`,
+    );
   });
 
   it("returns 404 for a non-existent slug", async () => {
