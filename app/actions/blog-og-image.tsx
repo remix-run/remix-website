@@ -30,11 +30,17 @@ export let blogOgImageAction = createAction(
 
     let pngData;
     try {
-      let svg = await createOgImageSVG(request, parsedQuery.value);
+      let svg = await createOgImageSVG(parsedQuery.value);
+      if (svg === null) {
+        return new Response("Not Found", {
+          status: 404,
+          headers: { "Content-Type": "text/plain; charset=utf-8" },
+        });
+      }
       pngData = await renderSvgToPng(svg);
     } catch (error) {
-      let message = error instanceof Error ? error.message : String(error);
-      return new Response(message || "Failed to generate image", {
+      console.error(error);
+      return new Response("Failed to generate image", {
         status: 500,
         headers: { "Content-Type": "text/plain; charset=utf-8" },
       });
@@ -77,7 +83,7 @@ export function parseOgImageQuery(request: Request): ParsedOgImageQuery {
   let authors = authorNames.map((name, i) => ({
     name,
     title: authorTitles[i],
-    imgSrc: getAuthorImgSrc(requestUrl.origin, name),
+    imgSrc: getAuthorImgSrc(name),
   }));
 
   let result = s.parseSafe(ogImageQuerySchema, {
@@ -93,9 +99,40 @@ export function parseOgImageQuery(request: Request): ParsedOgImageQuery {
   return { success: true, value: result.value };
 }
 
-async function createOgImageSVG(request: Request, data: OgImageQuery) {
-  let ogImageAssets = await getOgImageAssets();
-  let rootNode = createOgRootNode(request, data, ogImageAssets);
+async function createOgImageSVG(data: OgImageQuery): Promise<string | null> {
+  let [ogImageAssets, customBackgroundDataUri, authorAvatarDataUris] =
+    await Promise.all([
+      getOgImageAssets(),
+      data.ogImage !== undefined
+        ? loadLocalImageDataUri(
+            PUBLIC_BLOG_IMAGES_DIR,
+            data.ogImage.slice(BLOG_IMAGES_PREFIX.length),
+          )
+        : Promise.resolve(undefined),
+      Promise.all(
+        data.authors.map((author) =>
+          author.imgSrc
+            ? loadLocalImageDataUri(
+                PUBLIC_AUTHORS_DIR,
+                author.imgSrc.slice(AUTHORS_PREFIX.length),
+              )
+            : Promise.resolve(null),
+        ),
+      ),
+    ]);
+
+  if (data.ogImage !== undefined && customBackgroundDataUri === null) {
+    return null;
+  }
+
+  let backgroundImageDataUri =
+    customBackgroundDataUri ??
+    `data:image/png;base64,${ogImageAssets.socialBackgroundBase64}`;
+  let rootNode = createOgRootNode(
+    data,
+    backgroundImageDataUri,
+    authorAvatarDataUris,
+  );
   return satori(rootNode, {
     width: 2400,
     height: 1256,
@@ -117,24 +154,16 @@ async function createOgImageSVG(request: Request, data: OgImageQuery) {
 }
 
 function createOgRootNode(
-  request: Request,
   data: OgImageQuery,
-  ogImageAssets: OgImageAssets,
+  backgroundImageDataUri: string,
+  authorAvatarDataUris: Array<string | null>,
 ): OgNode {
   let titleSize = data.title.length > 50 ? 110 : 144;
-  let siteUrl = new URL(request.url).origin;
-  let backgroundStyles =
-    data.ogImage !== undefined
-      ? {
-          backgroundImage: `url(${siteUrl}${data.ogImage})`,
-          backgroundSize: "100% 100%",
-          backgroundRepeat: "no-repeat",
-        }
-      : {
-          backgroundImage: `url("data:image/png;base64,${ogImageAssets.socialBackgroundBase64}")`,
-          backgroundSize: "100% 100%",
-          backgroundRepeat: "no-repeat",
-        };
+  let backgroundStyles = {
+    backgroundImage: `url("${backgroundImageDataUri}")`,
+    backgroundSize: "100% 100%",
+    backgroundRepeat: "no-repeat",
+  };
 
   return {
     type: "div",
@@ -186,75 +215,83 @@ function createOgRootNode(
             ],
           },
         },
-        createAuthorsNode(data.authors),
+        createAuthorsNode(data.authors, authorAvatarDataUris),
       ],
     },
   };
 }
 
-function createAuthorsNode(authors: OgImageAuthor[]): OgNode {
+function createAuthorsNode(
+  authors: OgImageAuthor[],
+  authorAvatarDataUris: Array<string | null>,
+): OgNode {
   let picDimensions = authors.length * -40 + 280;
   return {
     type: "div",
     props: {
       style: { display: "flex", flexDirection: "column", gap: 48 },
-      children: authors.map(({ name, title, imgSrc }) => ({
-        type: "div",
-        props: {
-          style: {
-            display: "flex",
-            width: 1600,
-            alignItems: "center",
+      children: authors.map(({ name, title }, index) => {
+        let avatarDataUri = authorAvatarDataUris[index];
+        let children: OgNode[] = [];
+        if (avatarDataUri) {
+          children.push({
+            type: "img",
+            props: {
+              width: picDimensions,
+              height: picDimensions,
+              alt: "",
+              src: avatarDataUri,
+              style: {
+                marginLeft: 0,
+                borderRadius: 9999,
+              },
+            },
+          });
+        }
+        children.push({
+          type: "div",
+          props: {
+            style: {
+              display: "flex",
+              flexDirection: "column",
+              marginLeft: avatarDataUri ? 48 : 0,
+            },
+            children: [
+              {
+                type: "div",
+                props: {
+                  style: {
+                    ...PAGE_TITLE_TYPOGRAPHY,
+                    fontSize: authors.length * -8 + 80,
+                  },
+                  children: name,
+                },
+              },
+              {
+                type: "div",
+                props: {
+                  style: {
+                    ...PAGE_BODY_TYPOGRAPHY,
+                    fontSize: 40,
+                  },
+                  children: title,
+                },
+              },
+            ],
           },
-          children: [
-            {
-              type: "img",
-              props: {
-                width: picDimensions,
-                height: picDimensions,
-                alt: "",
-                src: imgSrc,
-                style: {
-                  marginLeft: 0,
-                  borderRadius: 9999,
-                },
-              },
+        });
+        return {
+          type: "div",
+          props: {
+            style: {
+              display: "flex",
+              width: 1600,
+              alignItems: "center",
             },
-            {
-              type: "div",
-              props: {
-                style: {
-                  display: "flex",
-                  flexDirection: "column",
-                  marginLeft: 48,
-                },
-                children: [
-                  {
-                    type: "div",
-                    props: {
-                      style: {
-                        ...PAGE_TITLE_TYPOGRAPHY,
-                        fontSize: authors.length * -8 + 80,
-                      },
-                      children: name,
-                    },
-                  },
-                  {
-                    type: "div",
-                    props: {
-                      style: {
-                        ...PAGE_BODY_TYPOGRAPHY,
-                        fontSize: 40,
-                      },
-                      children: title,
-                    },
-                  },
-                ],
-              },
-            },
-          ],
-        },
-      })),
+            children,
+          },
+        };
+      }),
     },
   };
 }
@@ -312,15 +349,77 @@ function stripEmojis(value: string): string {
   return value.replace(getEmojiRegex(), "").replace(/\s+/g, " ").trim();
 }
 
-function getAuthorImgSrc(siteUrl: string, name: string) {
+function getAuthorImgSrc(name: string): string {
   let authorNameSlug = name
     .toLowerCase()
     .replace(/[^a-z0-9\s_-]/g, "")
     .trim()
     .replace(/[\s_-]+/g, "-");
-  return `${siteUrl}/authors/profile-${authorNameSlug}.png`;
+  if (!authorNameSlug) return "";
+  return `${AUTHORS_PREFIX}profile-${authorNameSlug}.png`;
 }
 
+function isSafeBlogOgImagePath(value: string): boolean {
+  if (!/^\/blog-images\/[a-zA-Z0-9._/-]+\.(?:png|jpe?g|webp)$/i.test(value)) {
+    return false;
+  }
+  let segments = value.slice(BLOG_IMAGES_PREFIX.length).split("/");
+  return segments.every(
+    (segment) => segment !== "" && segment !== "." && segment !== "..",
+  );
+}
+
+function resolveContainedPath(
+  baseDir: string,
+  relativePath: string,
+): string | null {
+  let resolved = path.resolve(baseDir, relativePath);
+  let relative = path.relative(baseDir, resolved);
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) {
+    return null;
+  }
+  return resolved;
+}
+
+function getLocalImageMimeType(filePath: string): string | null {
+  switch (path.extname(filePath).toLowerCase()) {
+    case ".png":
+      return "image/png";
+    case ".jpg":
+    case ".jpeg":
+      return "image/jpeg";
+    case ".webp":
+      return "image/webp";
+    default:
+      return null;
+  }
+}
+
+async function loadLocalImageDataUri(
+  baseDir: string,
+  relativePath: string,
+): Promise<string | null> {
+  let resolvedPath = resolveContainedPath(baseDir, relativePath);
+  if (!resolvedPath) return null;
+  let mimeType = getLocalImageMimeType(resolvedPath);
+  if (!mimeType) return null;
+
+  try {
+    let buffer = await readFile(resolvedPath);
+    return `data:${mimeType};base64,${buffer.toString("base64")}`;
+  } catch (error) {
+    let code = (error as NodeJS.ErrnoException | null)?.code;
+    if (code === "ENOENT" || code === "EISDIR") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+let BLOG_IMAGES_PREFIX = "/blog-images/";
+let AUTHORS_PREFIX = "/authors/";
+let PUBLIC_BLOG_IMAGES_DIR = path.resolve(process.cwd(), "public/blog-images");
+let PUBLIC_AUTHORS_DIR = path.resolve(process.cwd(), "public/authors");
 let PRIMARY_TEXT_COLOR = "#ffffff";
 let PRIMARY_FONT = "Inter";
 
@@ -347,7 +446,7 @@ let ogImageAuthorSchema = s.object({
 let ogImageQuerySchema = s.object({
   title: s.string(),
   displayDate: s.string(),
-  ogImage: s.optional(s.string()),
+  ogImage: s.optional(s.string().refine(isSafeBlogOgImagePath)),
   authors: s.array(ogImageAuthorSchema),
 });
 
