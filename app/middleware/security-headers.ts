@@ -11,11 +11,18 @@ export function securityHeaders({
     let response = await next();
 
     response.headers.set("X-Content-Type-Options", "nosniff");
+    response.headers.set("X-Frame-Options", "DENY");
     response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
     response.headers.set(
       "Permissions-Policy",
       "camera=(), geolocation=(), microphone=()",
     );
+    if (!response.headers.has("Content-Security-Policy")) {
+      response.headers.set(
+        "Content-Security-Policy",
+        "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+      );
+    }
 
     if (enableStrictTransportSecurity) {
       response.headers.set("Strict-Transport-Security", "max-age=31536000");

@@ -3,6 +3,7 @@ import { expect } from "remix/assert";
 
 import rootController from "./controller.tsx";
 import { routes } from "../routes.ts";
+import { assetPaths } from "../utils/public/asset-paths.ts";
 import { createRouteTestRouter } from "../../test/setup.ts";
 
 describe("home route", () => {
@@ -104,6 +105,22 @@ describe("home route", () => {
     expect(moduleScriptIndex).toBeGreaterThan(Math.max(...importMapIndices));
     expect(moduleScriptIndex).toBeGreaterThan(
       Math.max(...modulePreloadIndices),
+    );
+  });
+
+  it("uses the canonical origin for social tags on non-local hosts", async () => {
+    let router = createRouteTestRouter();
+    router.map(routes, rootController);
+
+    let response = await router.fetch(
+      new URL(routes.home.href(), "https://staging.example"),
+    );
+
+    expect(response.status).toBe(200);
+    let html = await response.text();
+    expect(html).toContain('property="og:url" content="https://remix.run/"');
+    expect(html).toContain(
+      `property="og:image" content="https://remix.run${assetPaths.marketing.defaultOgImage}"`,
     );
   });
 });

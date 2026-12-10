@@ -1,15 +1,15 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import getEmojiRegex from "emoji-regex";
-import * as s from "remix/data-schema";
 import satori from "satori";
 import sharp from "sharp";
 import { createAction } from "remix/router";
+import {
+  getBlogPostOgData,
+  type BlogAuthor,
+  type BlogPostOgData,
+} from "../data/blog.ts";
 import { routes } from "../routes.ts";
-
-type ParsedOgImageQuery =
-  | { success: true; value: OgImageQuery }
-  | { success: false; error: string };
 
 type OgNode = {
   type: string;
@@ -22,15 +22,18 @@ type OgNode = {
 
 export let blogOgImageAction = createAction(
   routes.blogOgImage,
-  async ({ request }) => {
-    let parsedQuery = parseOgImageQuery(request);
-    if (!parsedQuery.success) {
-      return Response.json({ error: parsedQuery.error }, { status: 400 });
+  async ({ params }) => {
+    let post = params.slug ? getBlogPostOgData(params.slug) : null;
+    if (!post) {
+      return new Response("Not Found", {
+        status: 404,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
     }
 
     let pngData;
     try {
-      let svg = await createOgImageSVG(parsedQuery.value);
+      let svg = await createOgImageSVG(post);
       if (svg === null) {
         return new Response("Not Found", {
           status: 404,
@@ -50,78 +53,40 @@ export let blogOgImageAction = createAction(
       headers: {
         "Content-Type": "image/png",
         "Cache-Control": `max-age=${60 * 60 * 24}`,
+        "Content-Security-Policy": "default-src 'none'; sandbox",
       },
     });
   },
 );
 
-export function parseOgImageQuery(request: Request): ParsedOgImageQuery {
-  let requestUrl = new URL(request.url);
-  let searchParams = requestUrl.searchParams;
-
-  let title = searchParams.get("title");
-  let displayDate = searchParams.get("date");
-  let ogImage = searchParams.get("ogImage");
-  let authorNames = searchParams.getAll("authorName");
-  let authorTitles = searchParams.getAll("authorTitle");
-
-  if (
-    !title ||
-    !displayDate ||
-    authorNames.length === 0 ||
-    authorTitles.length === 0
-  ) {
-    return { success: false, error: "Missing required params" };
-  }
-  if (authorNames.length !== authorTitles.length) {
-    return {
-      success: false,
-      error: "Number of authorNames must match number of authorTitles",
-    };
+async function createOgImageSVG(post: BlogPostOgData): Promise<string | null> {
+  let ogImage = post.ogImage;
+  if (ogImage !== undefined && !isSafeBlogOgImagePath(ogImage)) {
+    return null;
   }
 
-  let authors = authorNames.map((name, i) => ({
-    name,
-    title: authorTitles[i],
-    imgSrc: getAuthorImgSrc(name),
-  }));
-
-  let result = s.parseSafe(ogImageQuerySchema, {
-    title: stripEmojis(title),
-    displayDate: stripEmojis(displayDate),
-    ogImage: ogImage ?? undefined,
-    authors,
-  });
-  if (!result.success) {
-    return { success: false, error: "Invalid params" };
-  }
-
-  return { success: true, value: result.value };
-}
-
-async function createOgImageSVG(data: OgImageQuery): Promise<string | null> {
   let [ogImageAssets, customBackgroundDataUri, authorAvatarDataUris] =
     await Promise.all([
       getOgImageAssets(),
-      data.ogImage !== undefined
+      ogImage !== undefined
         ? loadLocalImageDataUri(
             PUBLIC_BLOG_IMAGES_DIR,
-            data.ogImage.slice(BLOG_IMAGES_PREFIX.length),
+            ogImage.slice(BLOG_IMAGES_PREFIX.length),
           )
         : Promise.resolve(undefined),
       Promise.all(
-        data.authors.map((author) =>
-          author.imgSrc
+        post.authors.map((author) =>
+          author.avatar.startsWith(AUTHORS_PREFIX)
             ? loadLocalImageDataUri(
                 PUBLIC_AUTHORS_DIR,
-                author.imgSrc.slice(AUTHORS_PREFIX.length),
+                author.avatar.slice(AUTHORS_PREFIX.length),
               )
             : Promise.resolve(null),
         ),
       ),
     ]);
 
-  if (data.ogImage !== undefined && customBackgroundDataUri === null) {
+  if (ogImage !== undefined && customBackgroundDataUri === null) {
     return null;
   }
 
@@ -129,7 +94,11 @@ async function createOgImageSVG(data: OgImageQuery): Promise<string | null> {
     customBackgroundDataUri ??
     `data:image/png;base64,${ogImageAssets.socialBackgroundBase64}`;
   let rootNode = createOgRootNode(
-    data,
+    {
+      title: stripEmojis(post.title),
+      displayDate: stripEmojis(post.dateDisplay),
+      authors: post.authors,
+    },
     backgroundImageDataUri,
     authorAvatarDataUris,
   );
@@ -154,7 +123,11 @@ async function createOgImageSVG(data: OgImageQuery): Promise<string | null> {
 }
 
 function createOgRootNode(
-  data: OgImageQuery,
+  data: {
+    title: string;
+    displayDate: string;
+    authors: BlogAuthor[];
+  },
   backgroundImageDataUri: string,
   authorAvatarDataUris: Array<string | null>,
 ): OgNode {
@@ -222,7 +195,7 @@ function createOgRootNode(
 }
 
 function createAuthorsNode(
-  authors: OgImageAuthor[],
+  authors: BlogAuthor[],
   authorAvatarDataUris: Array<string | null>,
 ): OgNode {
   let picDimensions = authors.length * -40 + 280;
@@ -349,16 +322,6 @@ function stripEmojis(value: string): string {
   return value.replace(getEmojiRegex(), "").replace(/\s+/g, " ").trim();
 }
 
-function getAuthorImgSrc(name: string): string {
-  let authorNameSlug = name
-    .toLowerCase()
-    .replace(/[^a-z0-9\s_-]/g, "")
-    .trim()
-    .replace(/[\s_-]+/g, "-");
-  if (!authorNameSlug) return "";
-  return `${AUTHORS_PREFIX}profile-${authorNameSlug}.png`;
-}
-
 function isSafeBlogOgImagePath(value: string): boolean {
   if (!/^\/blog-images\/[a-zA-Z0-9._/-]+\.(?:png|jpe?g|webp)$/i.test(value)) {
     return false;
@@ -436,22 +399,6 @@ let PAGE_BODY_TYPOGRAPHY = {
   color: PRIMARY_TEXT_COLOR,
 };
 let ogImageAssetsPromise: Promise<OgImageAssets> | undefined;
-
-let ogImageAuthorSchema = s.object({
-  name: s.string(),
-  title: s.string(),
-  imgSrc: s.string(),
-});
-
-let ogImageQuerySchema = s.object({
-  title: s.string(),
-  displayDate: s.string(),
-  ogImage: s.optional(s.string().refine(isSafeBlogOgImagePath)),
-  authors: s.array(ogImageAuthorSchema),
-});
-
-type OgImageAuthor = s.InferOutput<typeof ogImageAuthorSchema>;
-type OgImageQuery = s.InferOutput<typeof ogImageQuerySchema>;
 
 type OgImageAssets = {
   interBold: ArrayBuffer;

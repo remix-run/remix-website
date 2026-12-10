@@ -14,9 +14,7 @@ describe("catchall route", () => {
   it("redirects trailing slash paths without dropping the query", async () => {
     let response = catchallHandler(createContext("/blog/?q=routes"));
     expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe(
-      "https://remix.run/blog?q=routes",
-    );
+    expect(response.headers.get("Location")).toBe("/blog?q=routes");
   });
 
   it("sends trailing-slash legacy paths straight to their final destination", async () => {

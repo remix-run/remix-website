@@ -5,7 +5,10 @@ import { routes } from "../routes.ts";
 import { assetPaths } from "../utils/public/asset-paths.ts";
 import { assets } from "../utils/assets.ts";
 import { CACHE } from "../utils/cache-control.ts";
-import { getCanonicalUrl } from "../utils/public/canonical-url.ts";
+import {
+  getCanonicalOrigin,
+  getCanonicalUrl,
+} from "../utils/public/canonical-url.ts";
 import { getNewsletterSubscriptionStatus } from "./newsletter/subscription.tsx";
 import { LandingNewsletterSubscribeForm } from "./public/remix-landing/components/feature-section.tsx";
 import { blogOgImageAction } from "./blog-og-image.tsx";
@@ -65,8 +68,9 @@ export default createController(routes, {
       }
 
       let requestUrl = new URL(request.url);
-      let pageUrl = `${requestUrl.origin}${routes.home.href()}`;
-      let previewImage = `${requestUrl.origin}${assetPaths.marketing.defaultOgImage}`;
+      let canonicalOrigin = getCanonicalOrigin(requestUrl);
+      let pageUrl = `${canonicalOrigin}${routes.home.href()}`;
+      let previewImage = `${canonicalOrigin}${assetPaths.marketing.defaultOgImage}`;
       let explorerCodeHighlights = await getStackExplorerCodeHighlights();
 
       return render(
