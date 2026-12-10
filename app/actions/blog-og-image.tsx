@@ -142,6 +142,7 @@ function createOgRootNode(
     type: "div",
     props: {
       style: {
+        boxSizing: "border-box",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
