@@ -90,14 +90,15 @@ export function TimelineSection() {
                 css({ color: "var(--rmx-highlight-blue)" }),
               ]}
             >
-              The first manifestation of Remix
+              The first manifestation of Remix (v1–v2)
             </a>{" "}
-            was a feature branch of React Router: a full stack web framework
-            that let you focus on the user interface and work back through web
-            standards to deliver a fast, slick, and resilient user experience.
+            functioned like a feature branch of React Router: a full stack web
+            framework that let you focus on the user interface and work back
+            through web standards to deliver a fast, slick, and resilient user
+            experience.
           </p>
           <p>
-            We&apos;ve now merged Remix&apos;s features directly into{" "}
+            We&apos;ve now merged Remix 1–2&apos;s features directly into{" "}
             <a
               href="https://reactrouter.com/"
               mix={[
@@ -152,8 +153,8 @@ export function TimelineSection() {
             <li>2021: Remix v1 released</li>
             <li>2023: Remix v2 released</li>
             <li>
-              2024: React Router v7 released (Remix features merged into React
-              Router)
+              2024: React Router v7 released (Remix 1–2 features merged into
+              React Router)
             </li>
             <li>2025: Remix 3 released</li>
           </ul>
