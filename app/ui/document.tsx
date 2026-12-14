@@ -321,6 +321,13 @@ export function Document(handle: Handle<DocumentProps>) {
           />
           {children}
           <script type="module" src={scriptHref} />
+          {process.env.NODE_ENV === "production" ? (
+            <script
+              type="module"
+              src="https://static.cloudflareinsights.com/beacon.min.js"
+              data-cf-beacon='{"token": "28f6e3d5fd89477e9234fdac4bacc63f"}'
+            />
+          ) : null}
         </body>
       </html>
     );
