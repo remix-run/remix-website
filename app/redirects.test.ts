@@ -7,105 +7,77 @@ import {
   parseRedirectsFile,
 } from "./redirects.ts";
 
-let redirects = loadRedirectsFromFile();
-let { redirectController, redirectRoutes } = createRedirectRoutes(redirects);
-let router = createRouter();
-router.map(redirectRoutes, redirectController);
+describe("redirects", () => {
+  it("skips comments and malformed lines and defaults invalid status codes to 302", () => {
+    let redirects = parseRedirectsFile(`
+      # comment
+      /one /target 301
+      /two /target-two not-a-code
+      /three /target-three 301oops
+      /four /target-four 200
+      /broken-only-one-token
+    `);
 
-async function getRedirectResult(
-  pathname: string,
-  targetRouter: ReturnType<typeof createRouter> = router,
-) {
-  let url = `https://example.com${pathname || "/"}`;
-  let response = await targetRouter.fetch(url);
-
-  if (response.status >= 300 && response.status < 400) {
-    return {
-      redirect: response,
-      url: response.headers.get("Location"),
-      status: response.status,
-    };
-  }
-  return { redirect: null as null, url: null, status: null };
-}
-
-describe("redirects (fetch-router)", () => {
-  describe("parser", () => {
-    it("skips invalid lines and defaults invalid status codes", () => {
-      let redirects = parseRedirectsFile(`
-        # comment
-        /one /target 301
-        /two /target-two not-a-code
-        /three /target-three 301oops
-        /broken-only-one-token
-      `);
-
-      expect(redirects).toHaveLength(3);
-      expect(redirects.map(({ status }) => status)).toEqual([301, 302, 302]);
-    });
+    expect(redirects.map(({ from, status }) => ({ from, status }))).toEqual([
+      { from: "/one", status: 301 },
+      { from: "/two", status: 302 },
+      { from: "/three", status: 302 },
+      { from: "/four", status: 302 },
+    ]);
   });
 
-  describe("exact matches", () => {
-    it("uses the configured redirect status", async () => {
-      let configured = createRedirectRoutes(
-        parseRedirectsFile("/permanent /new-home 301"),
-      );
-      let configuredRouter = createRouter();
-      configuredRouter.map(
-        configured.redirectRoutes,
-        configured.redirectController,
-      );
-
-      let { url, status } = await getRedirectResult(
-        "/permanent",
-        configuredRouter,
-      );
-      expect(url).toBe("/new-home");
-      expect(status).toBe(301);
-    });
-
-    it("redirects /features to root", async () => {
-      let { url, status } = await getRedirectResult("/features");
-      expect(url).toBe("/");
-      expect(status).toBe(302);
-    });
-  });
-
-  describe("splat matches (* and :splat)", () => {
-    let splatRedirects = parseRedirectsFile(
-      "/conf/2023/* https://v2.remix.run/conf/2023/:splat 302",
+  it("redirects exact matches with their configured status", async () => {
+    let configuredRouter = createRedirectRouter(
+      parseRedirectsFile("/permanent /new-home 301"),
     );
-    let splatModule = createRedirectRoutes(splatRedirects);
-    let splatRouter = createRouter();
-    splatRouter.map(splatModule.redirectRoutes, splatModule.redirectController);
+    let permanent = await configuredRouter.fetch(
+      "https://example.com/permanent",
+    );
+    expect(permanent.status).toBe(301);
+    expect(permanent.headers.get("Location")).toBe("/new-home");
 
-    it("redirects /conf/2023/any/nested/path", async () => {
-      let { url } = await getRedirectResult(
-        "/conf/2023/any/nested/path",
-        splatRouter,
-      );
-      expect(url).toBe("https://v2.remix.run/conf/2023/any/nested/path");
-    });
-
-    it("keeps non-wildcard :splat destinations as one encoded segment", async () => {
-      let segmentRedirects = parseRedirectsFile("/:splat /docs/:splat 302");
-      let segmentModule = createRedirectRoutes(segmentRedirects);
-      let segmentRouter = createRouter();
-      segmentRouter.map(
-        segmentModule.redirectRoutes,
-        segmentModule.redirectController,
-      );
-
-      let { url } = await getRedirectResult("/a%2Fb", segmentRouter);
-      expect(url).toBe("/docs/a%2Fb");
-    });
+    let fileRouter = createRedirectRouter(loadRedirectsFromFile());
+    let features = await fileRouter.fetch("https://example.com/features");
+    expect(features.status).toBe(302);
+    expect(features.headers.get("Location")).toBe("/");
   });
 
-  describe("no redirect", () => {
-    it("leaves unmatched paths for the app fallback", async () => {
-      let response = await router.fetch("https://example.com/some/random/path");
-      expect(response.status).toBe(404);
-      expect(response.headers.get("Location")).toBe(null);
-    });
+  it("preserves multi-segment wildcards and single-segment encoded :splat params", async () => {
+    let splatRouter = createRedirectRouter(
+      parseRedirectsFile(
+        "/conf/2023/* https://v2.remix.run/conf/2023/:splat 302",
+      ),
+    );
+    let nested = await splatRouter.fetch(
+      "https://example.com/conf/2023/any/nested/path",
+    );
+    expect(nested.status).toBe(302);
+    expect(nested.headers.get("Location")).toBe(
+      "https://v2.remix.run/conf/2023/any/nested/path",
+    );
+
+    let segmentRouter = createRedirectRouter(
+      parseRedirectsFile("/:splat /docs/:splat 302"),
+    );
+    let encoded = await segmentRouter.fetch("https://example.com/a%2Fb");
+    expect(encoded.status).toBe(302);
+    expect(encoded.headers.get("Location")).toBe("/docs/a%2Fb");
+  });
+
+  it("leaves unmatched paths for the app fallback", async () => {
+    let fileRouter = createRedirectRouter(loadRedirectsFromFile());
+    let response = await fileRouter.fetch(
+      "https://example.com/some/random/path",
+    );
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("Location")).toBe(null);
   });
 });
+
+function createRedirectRouter(configs: ReturnType<typeof parseRedirectsFile>) {
+  let { redirectController, redirectRoutes } = createRedirectRoutes(configs);
+  let router = createRouter();
+  router.map(redirectRoutes, redirectController);
+  return router;
+}

@@ -1,6 +1,6 @@
-import { expect, type Route } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import { createTestServer } from "remix/node-fetch-server/test";
-import { describe, it } from "remix/test";
+import { afterAll, beforeAll, describe, it } from "remix/test";
 
 import { createAppRouter } from "../app/router.ts";
 import { routes } from "../app/routes.ts";
@@ -22,28 +22,60 @@ let emptyNewsletterRepository: NewsletterRepository = {
   },
 };
 
-function waitForNewsletterHydration(page: import("@playwright/test").Page) {
+function waitForNewsletterHydration(page: Page) {
   return waitForClientEntryHydration(
     page,
     'form[data-rmx-target="newsletter-subscribe"]',
   );
 }
 
+async function expectRetryableFailure(
+  page: Page,
+  respond: (route: Route) => Promise<void>,
+) {
+  await page.route(
+    (url) => url.pathname === routes.newsletter.subscribe.href(),
+    (route) =>
+      route.request().method() === "POST" ? respond(route) : route.fallback(),
+  );
+
+  await page.goto(routes.newsletter.index.href());
+  await waitForNewsletterHydration(page);
+
+  let emailInput = page.getByPlaceholder("name@example.com");
+  await emailInput.fill("hello@example.com");
+  await page.getByRole("button", { name: "Subscribe" }).click();
+
+  await expect(page.getByRole("alert")).toContainText("Something went wrong");
+  await expect(page.getByRole("button", { name: "Subscribe" })).toBeEnabled();
+  await expect(emailInput).toHaveValue("hello@example.com");
+}
+
 describe("Newsletter signup frame", () => {
-  it("submits to /newsletter and shows success", async (t) => {
-    let handler = swallowAbortErrors(
-      createAppRouter({ newsletterRepository: emptyNewsletterRepository }),
+  let server: Awaited<ReturnType<typeof createTestServer>>;
+  let sharedServer: { baseUrl: string; close(): Promise<void> };
+
+  beforeAll(async () => {
+    server = await createTestServer(
+      swallowAbortErrors(
+        createAppRouter({ newsletterRepository: emptyNewsletterRepository }),
+      ),
     );
-    let page = await t.serve(await createTestServer(handler));
+    sharedServer = { baseUrl: server.baseUrl, close: async () => {} };
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it("submits to /newsletter and shows success", async (t) => {
+    let page = await t.serve(sharedServer);
     let submittedEmail: string | null = null;
-    let releaseResponse!: () => void;
-    let waitForResponse = new Promise<void>((resolve) => {
-      releaseResponse = resolve;
-    });
+    let responseGate = Promise.withResolvers<void>();
     t.mock.method(globalThis, "fetch", async (_input, init) => {
       let body = JSON.parse(String(init?.body)) as { email?: string };
       submittedEmail = body.email ?? null;
-      await waitForResponse;
+      await responseGate.promise;
       return Response.json({});
     });
 
@@ -57,7 +89,7 @@ describe("Newsletter signup frame", () => {
     await expect(
       page.getByRole("button", { name: "Subscribing..." }),
     ).toBeDisabled();
-    releaseResponse();
+    responseGate.resolve();
     await submission;
 
     await expect(page.getByRole("status")).toContainText("Got it!");
@@ -68,10 +100,7 @@ describe("Newsletter signup frame", () => {
   });
 
   it("keeps a shared signup on its host page", async (t) => {
-    let handler = swallowAbortErrors(
-      createAppRouter({ newsletterRepository: emptyNewsletterRepository }),
-    );
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     t.mock.method(globalThis, "fetch", () =>
       Promise.resolve(Response.json({})),
     );
@@ -88,10 +117,7 @@ describe("Newsletter signup frame", () => {
   });
 
   it("keeps the landing signup on its host page", async (t) => {
-    let handler = swallowAbortErrors(
-      createAppRouter({ newsletterRepository: emptyNewsletterRepository }),
-    );
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     let submittedEmail: string | null = null;
     t.mock.method(globalThis, "fetch", (_input, init) => {
       let submittedBody = JSON.parse(String(init?.body ?? "{}")) as {
@@ -123,10 +149,7 @@ describe("Newsletter signup frame", () => {
   });
 
   it("shows server error UI when submission fails", async (t) => {
-    let handler = swallowAbortErrors(
-      createAppRouter({ newsletterRepository: emptyNewsletterRepository }),
-    );
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     t.mock.method(console, "error", () => {});
     t.mock.method(globalThis, "fetch", () =>
       Promise.reject(new Error("network unavailable")),
@@ -144,48 +167,21 @@ describe("Newsletter signup frame", () => {
     await expect(emailInput).toHaveValue("hello@example.com");
   });
 
-  for (let [failure, respond] of [
-    [
-      "the server unexpectedly errors",
-      (route: Route) =>
-        route.fulfill({
-          status: 503,
-          contentType: "text/html",
-          body: "<p>Service unavailable</p>",
-        }),
-    ],
-    [
-      "the submission never reaches the server",
-      (route: Route) => route.abort("internetdisconnected"),
-    ],
-  ] as const) {
-    it(`stays retryable when ${failure}`, async (t) => {
-      let handler = swallowAbortErrors(
-        createAppRouter({ newsletterRepository: emptyNewsletterRepository }),
-      );
-      let page = await t.serve(await createTestServer(handler));
-      await page.route(
-        (url) => url.pathname === routes.newsletter.subscribe.href(),
-        (route) =>
-          route.request().method() === "POST"
-            ? respond(route)
-            : route.fallback(),
-      );
+  it("stays retryable when the server unexpectedly errors", async (t) => {
+    let page = await t.serve(sharedServer);
+    await expectRetryableFailure(page, (route) =>
+      route.fulfill({
+        status: 503,
+        contentType: "text/html",
+        body: "<p>Service unavailable</p>",
+      }),
+    );
+  });
 
-      await page.goto(routes.newsletter.index.href());
-      await waitForNewsletterHydration(page);
-
-      let emailInput = page.getByPlaceholder("name@example.com");
-      await emailInput.fill("hello@example.com");
-      await page.getByRole("button", { name: "Subscribe" }).click();
-
-      await expect(page.getByRole("alert")).toContainText(
-        "Something went wrong",
-      );
-      await expect(
-        page.getByRole("button", { name: "Subscribe" }),
-      ).toBeEnabled();
-      await expect(emailInput).toHaveValue("hello@example.com");
-    });
-  }
+  it("stays retryable when the submission never reaches the server", async (t) => {
+    let page = await t.serve(sharedServer);
+    await expectRetryableFailure(page, (route) =>
+      route.abort("internetdisconnected"),
+    );
+  });
 });

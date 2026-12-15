@@ -6,10 +6,15 @@ import { routes } from "../routes.ts";
 import { assetPaths } from "../utils/public/asset-paths.ts";
 import { createRouteTestRouter } from "../../test/setup.ts";
 
+function createRouter() {
+  let router = createRouteTestRouter();
+  router.map(routes, rootController);
+  return router;
+}
+
 describe("home route", () => {
   it("renders the newsletter signup fragment", async () => {
-    let router = createRouteTestRouter();
-    router.map(routes, rootController);
+    let router = createRouter();
 
     let response = await router.fetch(
       new URL(
@@ -29,15 +34,16 @@ describe("home route", () => {
   });
 
   it("renders the landing document with its critical resources", async () => {
-    let router = createRouteTestRouter();
-    router.map(routes, rootController);
+    let router = createRouter();
 
     let response = await router.fetch(
       new URL(routes.home.href(), "http://localhost:3000"),
     );
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toContain("text/html");
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/html; charset=UTF-8",
+    );
     expect(response.headers.get("Cache-Control")).toBe(
       "public, max-age=0, must-revalidate",
     );

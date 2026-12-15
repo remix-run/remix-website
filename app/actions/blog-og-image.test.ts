@@ -4,13 +4,18 @@ import { routes } from "../routes.ts";
 import { createRouteTestRouter } from "../../test/setup.ts";
 import rootController from "./controller.tsx";
 
+function createRouter() {
+  let router = createRouteTestRouter();
+  router.map(routes, rootController);
+  return router;
+}
+
 describe("Blog OG image route", () => {
   it("returns a cacheable sandboxed PNG for a valid slug without outbound fetches", async (t) => {
     let fetchMock = t.mock.method(globalThis, "fetch", async () => {
       throw new Error("Unexpected outbound fetch");
     });
-    let router = createRouteTestRouter();
-    router.map(routes, rootController);
+    let router = createRouter();
 
     let response = await router.fetch(
       new URL(
@@ -35,8 +40,7 @@ describe("Blog OG image route", () => {
     let fetchMock = t.mock.method(globalThis, "fetch", async () => {
       throw new Error("Unexpected outbound fetch");
     });
-    let router = createRouteTestRouter();
-    router.map(routes, rootController);
+    let router = createRouter();
 
     let response = await router.fetch(
       new URL(
@@ -60,8 +64,7 @@ describe("Blog OG image route", () => {
     let fetchMock = t.mock.method(globalThis, "fetch", async () => {
       throw new Error("Unexpected outbound fetch");
     });
-    let router = createRouteTestRouter();
-    router.map(routes, rootController);
+    let router = createRouter();
 
     let response = await router.fetch(
       new URL(
@@ -78,8 +81,7 @@ describe("Blog OG image route", () => {
     let fetchMock = t.mock.method(globalThis, "fetch", async () => {
       throw new Error("Unexpected outbound fetch");
     });
-    let router = createRouteTestRouter();
-    router.map(routes, rootController);
+    let router = createRouter();
 
     let response = await router.fetch(
       new URL(

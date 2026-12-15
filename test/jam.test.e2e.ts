@@ -1,6 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { createTestServer } from "remix/node-fetch-server/test";
-import { beforeEach, describe, it } from "remix/test";
+import {
+  afterAll,
+  beforeAll,
+  describe,
+  it,
+  type TestContext,
+} from "remix/test";
 
 import { jam2026ModalConfig } from "../app/actions/jam/y2026/public/modal-contract.ts";
 import { createAppRouter } from "../app/router.ts";
@@ -51,16 +57,21 @@ async function waitForRuntime(page: Page) {
 }
 
 describe("Jam", () => {
-  let router: ReturnType<typeof createAppRouter>;
+  let server: Awaited<ReturnType<typeof createTestServer>>;
+  let sharedServer: { baseUrl: string; close(): Promise<void> };
 
-  beforeEach(() => {
-    router = createAppRouter();
+  beforeAll(async () => {
+    server = await createTestServer(swallowAbortErrors(createAppRouter()));
+    sharedServer = { baseUrl: server.baseUrl, close: async () => {} };
+  });
+
+  afterAll(async () => {
+    await server.close();
   });
 
   it("jam 2026 direct ticket visits stay disabled and close to the livestream without remounting", async (t) => {
     mockStorefront(t);
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     await stubLivestream(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -99,8 +110,7 @@ describe("Jam", () => {
 
   it("jam 2026 ticket modal returns focus to its opener after closing", async (t) => {
     mockStorefront(t);
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     await stubLivestream(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 1280, height: 900 });
@@ -140,8 +150,7 @@ describe("Jam", () => {
 
   it("jam 2025 gallery keeps keyboard focus and scroll through open, browse, and close", async (t) => {
     mockGalleryStorefront(t);
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     await page.setViewportSize({ width: 1280, height: 500 });
     let galleryHref = routes.jam.y2025.gallery.index.href();
     await page.goto(galleryHref);
@@ -180,8 +189,7 @@ describe("Jam", () => {
   });
 
   it("jam 2026 mobile layout does not create horizontal document overflow", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     await stubLivestream(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(routes.jam.y2026.index.href());
@@ -199,8 +207,7 @@ describe("Jam", () => {
   });
 
   it("jam 2025 newsletter submits through its signup frame", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     let submittedEmail: string | null = null;
     let submittedTag: string | null = null;
     t.mock.method(globalThis, "fetch", (_input, init) => {
@@ -233,8 +240,7 @@ describe("Jam", () => {
   });
 
   it("jam 2026 newsletter submits through its signup frame", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     await stubLivestream(page);
     let submittedEmail: string | null = null;
     let submittedTag: string | null = null;
@@ -296,8 +302,7 @@ describe("Jam", () => {
 
   it("jam 2025 gallery advances with keyboard and chevron navigation", async (t) => {
     mockGalleryStorefront(t);
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     let galleryHref = routes.jam.y2025.gallery.index.href();
 
     await page.goto(`${galleryHref}?photo=0`);
@@ -319,8 +324,7 @@ describe("Jam", () => {
   });
 
   it("jam info navigation stays client-side without a full reload", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     await page.goto(routes.jam.y2025.index.href());
 
     let marker = await markPage(page);
@@ -329,13 +333,7 @@ describe("Jam", () => {
     await page.waitForURL(`**${routes.jam.y2025.lineup.href()}`);
     await expect(page).toHaveTitle(/Schedule and Lineup/i);
     await expect(page.getByText("Oct 10 2025", { exact: true })).toBeVisible();
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () => (window as Window & { __jamNavMarker?: string }).__jamNavMarker,
-        ),
-      )
-      .toBe(marker);
+    await expectMarkerToStay(page, marker);
 
     await page.getByRole("link", { name: "FAQ" }).first().click();
 
@@ -345,21 +343,15 @@ describe("Jam", () => {
     await expect(
       page.getByText("Where can I find the event lineup?", { exact: true }),
     ).toBeVisible();
-    await expect
-      .poll(() =>
-        page.evaluate(
-          () => (window as Window & { __jamNavMarker?: string }).__jamNavMarker,
-        ),
-      )
-      .toBe(marker);
+    await expectMarkerToStay(page, marker);
   });
 });
 
-function mockGalleryStorefront(t: { after(cleanup: () => void): void }) {
+function mockGalleryStorefront(t: TestContext) {
   let previousEnv = { ...env };
   let originalFetch = globalThis.fetch;
   Reflect.set(env, "PUBLIC_STOREFRONT_API_TOKEN", ["test", "token"].join("-"));
-  globalThis.fetch = async (input, init) => {
+  t.mock.method(globalThis, "fetch", async (input, init) => {
     let url = String(input);
     if (url !== "https://jam.remix.run/api/2026-04/graphql.json") {
       return originalFetch(input, init);
@@ -393,19 +385,18 @@ function mockGalleryStorefront(t: { after(cleanup: () => void): void }) {
         },
       },
     });
-  };
+  });
 
   t.after(() => {
     Object.assign(env, previousEnv);
-    globalThis.fetch = originalFetch;
   });
 }
 
-function mockStorefront(t: { after(cleanup: () => void): void }) {
+function mockStorefront(t: TestContext) {
   let previousEnv = { ...env };
   let originalFetch = globalThis.fetch;
   Reflect.set(env, "PUBLIC_STOREFRONT_API_TOKEN", ["test", "token"].join("-"));
-  globalThis.fetch = async (input, init) => {
+  t.mock.method(globalThis, "fetch", async (input, init) => {
     let url = String(input);
     if (url !== "https://jam.remix.run/api/2026-04/graphql.json") {
       return originalFetch(input, init);
@@ -446,10 +437,9 @@ function mockStorefront(t: { after(cleanup: () => void): void }) {
         },
       },
     });
-  };
+  });
 
   t.after(() => {
     Object.assign(env, previousEnv);
-    globalThis.fetch = originalFetch;
   });
 }

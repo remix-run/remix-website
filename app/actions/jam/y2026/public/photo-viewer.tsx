@@ -82,10 +82,6 @@ export let Jam2026PhotoViewerFrame = clientEntry(
       windowTransitions,
     };
 
-    photoViewer.addEventListener("change", () => handle.update(), {
-      signal: handle.signal,
-    });
-
     // The pending photo when there is one, else the server's.
     function getShownViewer() {
       let { viewer } = handle.props;
@@ -179,6 +175,9 @@ export let Jam2026PhotoViewerFrame = clientEntry(
     }
 
     handle.queueTask(() => {
+      photoViewer.addEventListener("change", () => handle.update(), {
+        signal: handle.signal,
+      });
       document.addEventListener(
         "keydown",
         (event) => {
@@ -189,18 +188,17 @@ export let Jam2026PhotoViewerFrame = clientEntry(
         },
         { signal: handle.signal },
       );
+      handle.signal.addEventListener(
+        "abort",
+        () => {
+          // The controller outlives this viewer; don't leave it refusing photos
+          // or holding one for the next viewer.
+          photoViewer.setClosing(false);
+          photoViewer.clear();
+        },
+        { once: true },
+      );
     });
-
-    handle.signal.addEventListener(
-      "abort",
-      () => {
-        // The controller outlives this viewer; don't leave it refusing photos
-        // or holding one for the next viewer.
-        photoViewer.setClosing(false);
-        photoViewer.clear();
-      },
-      { once: true },
-    );
 
     return () => {
       photoViewer.settle(handle.props.viewer?.photo.slug);

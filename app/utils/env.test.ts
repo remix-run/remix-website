@@ -1,5 +1,6 @@
 import { describe, it } from "remix/test";
 import { expect } from "remix/assert";
+import { ValidationError } from "remix/data-schema";
 
 import { parseEnv } from "./env.ts";
 
@@ -10,11 +11,22 @@ describe("parseEnv", () => {
   });
 
   it("requires a non-blank ConvertKit key in production", () => {
-    expect(() => parseEnv({}, "production")).toThrow();
     let blankKey = Object.fromEntries([
       ["CONVERTKIT_KEY", [" ", " "].join("")],
     ]);
-    expect(() => parseEnv(blankKey, "production")).toThrow();
+
+    for (let input of [{}, blankKey]) {
+      let caught: unknown;
+      try {
+        parseEnv(input, "production");
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(ValidationError);
+      expect((caught as ValidationError).issues.map((i) => i.message)).toEqual([
+        "CONVERTKIT_KEY is required in production",
+      ]);
+    }
   });
 
   it("preserves configured production integration keys", () => {

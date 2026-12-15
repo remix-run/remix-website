@@ -19,7 +19,7 @@ describe("blog data", () => {
     expect(timestamps).toEqual([...timestamps].sort((a, b) => b - a));
   });
 
-  it("reloads changed posts outside production", async () => {
+  it("reloads changed posts outside production and excludes drafts from listings", async (t) => {
     let slug = `test-live-blog-${process.pid}`;
     let postPath = path.join(process.cwd(), "data", "posts", `${slug}.md`);
     let post = (title: string) => `---
@@ -34,14 +34,17 @@ imageAlt: Test image
 ---
 `;
 
-    try {
-      writeFileSync(postPath, post("Before edit"));
-      expect((await getBlogPost(slug)).title).toBe("Before edit");
-
-      writeFileSync(postPath, post("After edit"));
-      expect((await getBlogPost(slug)).title).toBe("After edit");
-    } finally {
+    t.after(() => {
       rmSync(postPath, { force: true });
-    }
+    });
+
+    writeFileSync(postPath, post("Before edit"));
+    expect((await getBlogPost(slug)).title).toBe("Before edit");
+    expect(getBlogPostListings().some((listing) => listing.slug === slug)).toBe(
+      false,
+    );
+
+    writeFileSync(postPath, post("After edit"));
+    expect((await getBlogPost(slug)).title).toBe("After edit");
   });
 });

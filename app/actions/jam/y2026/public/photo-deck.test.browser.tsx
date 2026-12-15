@@ -152,47 +152,17 @@ describe("Jam2026PhotoDeck", () => {
 
   // The top card's minus is the one whose click, bubbling after the gather,
   // could deal the stack straight back out.
-  for (let trigger of ["top card's minus", "Escape"]) {
-    it(`gathers the dealt cards back into the stack: ${trigger}`, async (t) => {
-      let result = render(<Jam2026PhotoDeck cards={cards} />);
-      t.after(result.cleanup);
+  it("gathers the dealt cards back into the stack via the top card's minus", async (t) => {
+    await expectGathersToStack(t, (stackButtons) => stackButtons[0].click());
+  });
 
-      expect(queryStackButtons(result.container)).toHaveLength(0);
-      await result.act(() => getDealButton(result.container).click());
-      // Every dealt card gets its own minus.
-      let stackButtons = queryStackButtons(result.container);
-      expect(stackButtons).toHaveLength(cards.length);
-
-      await result.act(() => {
-        if (trigger === "Escape") {
-          document.dispatchEvent(
-            new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }),
-          );
-        } else {
-          stackButtons[0].click();
-        }
-      });
-
-      expect(queryStackButtons(result.container)).toHaveLength(0);
-      let items = getItems(result.container);
-      for (let item of items.slice(1)) {
-        expect(Math.abs(getCenterX(item) - getCenterX(items[0]))).toBeLessThan(
-          1,
-        );
-      }
-      expect(document.activeElement).toBe(getDealButton(result.container));
-      // The buried cards stay visible while they fly back, then fade out.
-      let isHidden = (item: HTMLElement) =>
-        getComputedStyle(item).visibility === "hidden";
-      expect(items.slice(10).some(isHidden)).toBe(false);
-
-      await result.act(() => settle(result.container));
-      await settle(result.container);
-
-      expect(items.slice(10).every(isHidden)).toBe(true);
-      expect(items.slice(0, 10).some(isHidden)).toBe(false);
+  it("gathers the dealt cards back into the stack with Escape", async (t) => {
+    await expectGathersToStack(t, () => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }),
+      );
     });
-  }
+  });
 
   it("moves the cards from where they sit, without a jump", async (t) => {
     let result = render(<Jam2026PhotoDeck cards={cards} />);
@@ -207,7 +177,7 @@ describe("Jam2026PhotoDeck", () => {
     await result.act(() => getDealButton(result.container).click());
     expect(positions()).toEqual(stacked);
 
-    await settle(result.container);
+    await finishAnimations(result.container);
     let dealt = positions();
     expect(dealt).not.toEqual(stacked);
     await result.act(() => queryStackButtons(result.container)[0].click());
@@ -215,10 +185,43 @@ describe("Jam2026PhotoDeck", () => {
   });
 });
 
-async function settle(container: HTMLElement) {
+async function expectGathersToStack(
+  t: { after(cleanup: () => void): void },
+  triggerGather: (stackButtons: HTMLButtonElement[]) => void,
+) {
+  let result = render(<Jam2026PhotoDeck cards={cards} />);
+  t.after(result.cleanup);
+
+  expect(queryStackButtons(result.container)).toHaveLength(0);
+  await result.act(() => getDealButton(result.container).click());
+  // Every dealt card gets its own minus.
+  let stackButtons = queryStackButtons(result.container);
+  expect(stackButtons).toHaveLength(cards.length);
+
+  await result.act(() => triggerGather(stackButtons));
+
+  expect(queryStackButtons(result.container)).toHaveLength(0);
+  let items = getItems(result.container);
+  for (let item of items.slice(1)) {
+    expect(Math.abs(getCenterX(item) - getCenterX(items[0]))).toBeLessThan(1);
+  }
+  expect(document.activeElement).toBe(getDealButton(result.container));
+  // The buried cards stay visible while they fly back, then fade out.
+  let isHidden = (item: HTMLElement) =>
+    getComputedStyle(item).visibility === "hidden";
+  expect(items.slice(10).some(isHidden)).toBe(false);
+
+  await result.act(() => finishAnimations(result.container));
+
+  expect(items.slice(10).every(isHidden)).toBe(true);
+  expect(items.slice(0, 10).some(isHidden)).toBe(false);
+}
+
+async function finishAnimations(container: HTMLElement) {
   let animations = container.querySelector("ul")!.getAnimations({
     subtree: true,
   });
+  for (let animation of animations) animation.finish();
   await Promise.allSettled(animations.map((animation) => animation.finished));
 }
 

@@ -2,7 +2,6 @@ import type { FileCache } from "remix/assets";
 import { describe, it } from "remix/test";
 import { expect } from "remix/assert";
 import { createHash } from "node:crypto";
-import { setImmediate } from "node:timers/promises";
 
 import { routes } from "../../routes.ts";
 import {
@@ -359,8 +358,7 @@ describe("createGitHubNewsletterRepository", () => {
           "https://api.github.com/repos/remix-run/newsletter/git/trees/main",
         ),
       );
-      while (!(await repo.getIssue(2)))
-        await setImmediate(undefined, { signal: t.signal });
+      await waitForIssue(repo, 2, t.signal);
       expect(
         (await repo.listSummaries()).map((summary) => summary.number),
       ).toEqual([2]);
@@ -393,8 +391,7 @@ describe("createGitHubNewsletterRepository", () => {
         issueFile(2, "2024-02-02"),
         image,
       ]);
-      while (!(await repo.getIssue(2)))
-        await setImmediate(undefined, { signal: t.signal });
+      await waitForIssue(repo, 2, t.signal);
       await repo.getImage(1, "cover.png");
       expect(downloads).toBe(1);
 
@@ -405,8 +402,7 @@ describe("createGitHubNewsletterRepository", () => {
         issueFile(3, "2024-03-03"),
         replacement,
       ]);
-      while (!(await repo.getIssue(3)))
-        await setImmediate(undefined, { signal: t.signal });
+      await waitForIssue(repo, 3, t.signal);
       expect((await repo.getImage(1, "cover.png"))?.bytes).toEqual(
         replacement.bytes,
       );
@@ -453,8 +449,7 @@ describe("createGitHubNewsletterRepository", () => {
       fail = false;
       now = 2_000;
       expect(await repo.listSummaries()).toEqual(first);
-      while (!(await repo.getIssue(2)))
-        await setImmediate(undefined, { signal: t.signal });
+      await waitForIssue(repo, 2, t.signal);
       expect(calls).toBe(3);
     },
   );
@@ -477,16 +472,18 @@ describe("createGitHubNewsletterRepository", () => {
     expect(calls).toBe(3);
   });
 
-  for (let failure of [
-    "tree truncated",
-    "blob truncated",
-    "missing blob",
-    "wrong blob size",
-    "invalid SHA",
-    "oversized file",
-  ]) {
-    it(`rejects an incomplete or invalid snapshot: ${failure}`, async () => {
-      let upstream = fakeGitHubFetch([issueFile(1, "2024-01-01")]);
+  it("rejects incomplete or invalid snapshots", async () => {
+    let issue = issueFile(1, "2024-01-01");
+    for (let failure of [
+      "tree truncated",
+      "blob truncated",
+      "missing blob",
+      "wrong blob size",
+      "invalid SHA",
+      "oversized file",
+    ] as const) {
+      let upstream = fakeGitHubFetch([issue]);
+      let reportedError: unknown;
       let repo = createRepository({
         fetchImpl: async (input, init) => {
           let result = await (await upstream(input, init)).json();
@@ -505,46 +502,29 @@ describe("createGitHubNewsletterRepository", () => {
           }
           return Response.json(result);
         },
+        onRefreshError(error) {
+          reportedError = error;
+        },
       });
       await expect(repo.listSummaries()).rejects.toBeInstanceOf(
         NewsletterUpstreamUnavailableError,
       );
-    });
-  }
-
-  it("identifies the Markdown path when a blob size does not match", async () => {
-    let issue = issueFile(1, "2024-01-01");
-    let upstream = fakeGitHubFetch([issue]);
-    let reportedError: unknown;
-    let repo = createRepository({
-      fetchImpl: async (input, init) => {
-        let response = await upstream(input, init);
-        if (!String(input).endsWith("/graphql")) return response;
-        let result = await response.json();
-        result.data.repository.file0.text += "extra";
-        return Response.json(result);
-      },
-      onRefreshError(error) {
-        reportedError = error;
-      },
-    });
-
-    await expect(repo.listSummaries()).rejects.toBeInstanceOf(
-      NewsletterUpstreamUnavailableError,
-    );
-    expect((reportedError as Error).message).toContain(issue.name);
+      if (failure === "wrong blob size") {
+        expect((reportedError as Error).message).toContain(issue.name);
+      }
+    }
   });
 
-  for (let failure of [
-    "HTTP error",
-    "stream error",
-    "oversized Content-Length",
-    "oversized body",
-  ]) {
-    it(
-      `does not cache an image failure or discard Markdown: ${failure}`,
-      { timeout: 5_000 },
-      async () => {
+  it(
+    "does not cache image failures or discard Markdown",
+    { timeout: 5_000 },
+    async () => {
+      for (let failure of [
+        "HTTP error",
+        "stream error",
+        "oversized Content-Length",
+        "oversized body",
+      ] as const) {
         let image = imageFile(1, "cover.png");
         let upstream = fakeGitHubFetch([issueFile(1, "2024-01-01"), image]);
         let downloads = 0;
@@ -599,9 +579,9 @@ describe("createGitHubNewsletterRepository", () => {
         expect(downloads).toBe(2);
         expect(imageErrors).toBe(1);
         expect(refreshErrors).toBe(0);
-      },
-    );
-  }
+      }
+    },
+  );
 
   it("reuses stored images after a restart without downloading them again", async () => {
     let image = imageFile(1, "cover.png");
@@ -787,4 +767,14 @@ function deferred<T>() {
     resolve = fulfill;
   });
   return { promise, resolve };
+}
+
+async function waitForIssue(
+  repo: ReturnType<typeof createRepository>,
+  issueNumber: number,
+  signal: AbortSignal,
+) {
+  while (!(await repo.getIssue(issueNumber))) {
+    signal.throwIfAborted();
+  }
 }

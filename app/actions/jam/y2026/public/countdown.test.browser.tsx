@@ -1,12 +1,13 @@
-import { describe, it } from "remix/test";
+import { describe, it, type TestContext } from "remix/test";
 import { expect } from "remix/assert";
 import { render } from "remix/component/test";
 
 import { Jam2026Countdown } from "./countdown.tsx";
 
 describe("Jam2026Countdown", () => {
-  it("starts at zero with a stable accessible event label", () => {
+  it("starts at zero with a stable accessible event label", (t) => {
     let result = render(<Jam2026Countdown />);
+    t.after(result.cleanup);
 
     expect(countdownValues(result.container)).toEqual([
       "000",
@@ -19,8 +20,6 @@ describe("Jam2026Countdown", () => {
         .querySelector("[aria-label]")
         ?.getAttribute("aria-label"),
     ).toBe("Remix Jam starts October 2, 2026 at 9:00 AM Eastern time");
-
-    result.cleanup();
   });
 
   it("finishes the intro deterministically and continues ticking live", async (t) => {
@@ -29,7 +28,7 @@ describe("Jam2026Countdown", () => {
     let timers = t.useFakeTimers({
       now: new Date("2026-10-01T08:59:58.150-04:00"),
     });
-    t.after(mockMatchMedia(false));
+    mockMatchMedia(t, false);
     let result = render(<Jam2026Countdown />);
     t.after(result.cleanup);
     await result.act(() => {});
@@ -55,7 +54,7 @@ describe("Jam2026Countdown", () => {
 
   it("skips the intro for reduced motion", async (t) => {
     t.useFakeTimers({ now: new Date("2026-10-01T09:00:00-04:00") });
-    t.after(mockMatchMedia(true));
+    mockMatchMedia(t, true);
     let result = render(<Jam2026Countdown />);
     t.after(result.cleanup);
 
@@ -76,21 +75,20 @@ function countdownValues(container: HTMLElement) {
   );
 }
 
-function mockMatchMedia(matches: boolean) {
-  let originalMatchMedia = window.matchMedia;
-  window.matchMedia = (query) =>
-    ({
-      matches,
-      media: query,
-      onchange: null,
-      addListener() {},
-      removeListener() {},
-      addEventListener() {},
-      removeEventListener() {},
-      dispatchEvent: () => false,
-    }) as MediaQueryList;
-
-  return () => {
-    window.matchMedia = originalMatchMedia;
-  };
+function mockMatchMedia(t: TestContext, matches: boolean) {
+  t.mock.method(
+    window,
+    "matchMedia",
+    (query: string) =>
+      ({
+        matches,
+        media: query,
+        onchange: null,
+        addListener() {},
+        removeListener() {},
+        addEventListener() {},
+        removeEventListener() {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList,
+  );
 }

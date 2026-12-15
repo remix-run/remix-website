@@ -6,8 +6,9 @@ import { rateLimit } from "./rate-limit.ts";
 
 describe("rateLimit", () => {
   it("blocks a client after its quota and reports the deterministic reset", async (t) => {
-    let now = new Date("2026-01-01T00:00:00.000Z").getTime();
-    t.mock.method(Date, "now", () => now);
+    let timers = t.useFakeTimers({
+      now: new Date("2026-01-01T00:00:00.000Z"),
+    });
     let router = createRateLimitedRouter({ max: 2, windowMs: 60_000 });
 
     expect((await request(router, "10.0.0.1")).status).toBe(200);
@@ -16,10 +17,14 @@ describe("rateLimit", () => {
     let blocked = await request(router, "10.0.0.1");
     expect(blocked.status).toBe(429);
     expect(await blocked.text()).toBe("Too Many Requests");
+    expect(blocked.headers.get("Content-Type")).toBe(
+      "text/plain; charset=utf-8",
+    );
     expect(blocked.headers.get("Retry-After")).toBe("60");
     expect(blocked.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(blocked.headers.get("X-Remix-Response")).toBe("yes");
 
-    now += 1_000;
+    timers.advance(1_000);
     expect((await request(router, "10.0.0.1")).headers.get("Retry-After")).toBe(
       "59",
     );
@@ -102,8 +107,7 @@ describe("rateLimit", () => {
   });
 
   it("bounds tracked client entries with maxEntries", async (t) => {
-    let now = 1_000;
-    t.mock.method(Date, "now", () => now);
+    let timers = t.useFakeTimers({ now: 1_000 });
 
     let router = createRateLimitedRouter({
       max: 1,
@@ -113,7 +117,7 @@ describe("rateLimit", () => {
 
     // Fill capacity with two active clients.
     expect((await request(router, "10.0.0.1")).status).toBe(200);
-    now += 500;
+    timers.advance(500);
     expect((await request(router, "10.0.0.2")).status).toBe(200);
 
     // Adding a third client while both are active evicts the oldest entry (10.0.0.1).
@@ -127,24 +131,23 @@ describe("rateLimit", () => {
       windowMs: 1_000,
       maxEntries: 2,
     });
-    now = 10_000;
+    timers.advance(8_500);
     expect((await request(expiryRouter, "10.0.1.1")).status).toBe(200);
-    now = 10_500;
+    timers.advance(500);
     expect((await request(expiryRouter, "10.0.1.2")).status).toBe(200);
-    now = 11_001; // 10.0.1.1 expired; 10.0.1.2 still active.
+    timers.advance(501); // 10.0.1.1 expired; 10.0.1.2 still active.
     expect((await request(expiryRouter, "10.0.1.3")).status).toBe(200);
     expect((await request(expiryRouter, "10.0.1.2")).status).toBe(429);
   });
 
   it("opens a fresh quota window after the reset time", async (t) => {
-    let now = 1_000;
-    t.mock.method(Date, "now", () => now);
+    let timers = t.useFakeTimers({ now: 1_000 });
     let router = createRateLimitedRouter({ max: 1, windowMs: 1_000 });
 
     expect((await request(router, "10.0.0.5")).status).toBe(200);
     expect((await request(router, "10.0.0.5")).status).toBe(429);
 
-    now += 1_001;
+    timers.advance(1_001);
     expect((await request(router, "10.0.0.5")).status).toBe(200);
   });
 
@@ -177,9 +180,15 @@ describe("rateLimit", () => {
   });
 
   it("rejects unusable limits", () => {
-    expect(() => rateLimit({ max: 0 })).toThrow();
-    expect(() => rateLimit({ windowMs: 0 })).toThrow();
-    expect(() => rateLimit({ maxEntries: 0 })).toThrow();
+    expect(() => rateLimit({ max: 0 })).toThrow(
+      "rateLimit options `windowMs`, `max`, and `maxEntries` must be > 0",
+    );
+    expect(() => rateLimit({ windowMs: 0 })).toThrow(
+      "rateLimit options `windowMs`, `max`, and `maxEntries` must be > 0",
+    );
+    expect(() => rateLimit({ maxEntries: 0 })).toThrow(
+      "rateLimit options `windowMs`, `max`, and `maxEntries` must be > 0",
+    );
   });
 });
 

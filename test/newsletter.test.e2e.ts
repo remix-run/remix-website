@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import { createTestServer } from "remix/node-fetch-server/test";
-import { describe, it } from "remix/test";
+import { afterAll, beforeAll, describe, it } from "remix/test";
 
 import { createAppRouter } from "../app/router.ts";
 import { routes } from "../app/routes.ts";
@@ -10,8 +10,13 @@ import {
 } from "../app/actions/newsletter/archive.ts";
 import { swallowAbortErrors } from "../test/setup.ts";
 
+let archiveUnavailable = false;
+
 const newsletterRepository: NewsletterRepository = {
   async listSummaries() {
+    if (archiveUnavailable) {
+      throw new NewsletterUpstreamUnavailableError("upstream unavailable");
+    }
     return [
       {
         number: 1,
@@ -49,10 +54,22 @@ const newsletterRepository: NewsletterRepository = {
 };
 
 describe("Newsletter archive", () => {
+  let server: Awaited<ReturnType<typeof createTestServer>>;
+  let sharedServer: { baseUrl: string; close(): Promise<void> };
+
+  beforeAll(async () => {
+    server = await createTestServer(
+      swallowAbortErrors(createAppRouter({ newsletterRepository })),
+    );
+    sharedServer = { baseUrl: server.baseUrl, close: async () => {} };
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
+
   it("renders the archive and signup without JavaScript", async (t) => {
-    let handler = swallowAbortErrors(createAppRouter({ newsletterRepository }));
-    let server = await createTestServer(handler);
-    let harnessPage = await t.serve(server);
+    let harnessPage = await t.serve(sharedServer);
     let context = await harnessPage
       .context()
       .browser()!
@@ -72,22 +89,11 @@ describe("Newsletter archive", () => {
   });
 
   it("lets visitors retry a failed archive load while keeping signup available", async (t) => {
-    let unavailable = true;
-    let handler = swallowAbortErrors(
-      createAppRouter({
-        newsletterRepository: {
-          ...newsletterRepository,
-          async listSummaries() {
-            if (unavailable)
-              throw new NewsletterUpstreamUnavailableError(
-                "upstream unavailable",
-              );
-            return newsletterRepository.listSummaries();
-          },
-        },
-      }),
-    );
-    let page = await t.serve(await createTestServer(handler));
+    archiveUnavailable = true;
+    t.after(() => {
+      archiveUnavailable = false;
+    });
+    let page = await t.serve(sharedServer);
     await page.goto(routes.newsletter.index.href());
     await expect(page.getByRole("alert")).toBeVisible();
     await expect(page.getByRole("link", { name: "Try again" })).toBeVisible();
@@ -96,7 +102,7 @@ describe("Newsletter archive", () => {
     ).toBeVisible();
     await expect(page.getByRole("status")).toHaveCount(0);
 
-    unavailable = false;
+    archiveUnavailable = false;
     await page.getByRole("link", { name: "Try again" }).click();
     await expect(
       page.getByRole("link", { name: /Remix Newsletter #1/ }),
@@ -104,8 +110,7 @@ describe("Newsletter archive", () => {
   });
 
   it("opens issue images in the lightbox", async (t) => {
-    let handler = swallowAbortErrors(createAppRouter({ newsletterRepository }));
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
 
     await page.goto(routes.newsletter.issue.href({ number: 1 }));
 
@@ -136,8 +141,7 @@ describe("Newsletter archive", () => {
   });
 
   it("shows hover, pressed, and keyboard focus states across the card", async (t) => {
-    let handler = swallowAbortErrors(createAppRouter({ newsletterRepository }));
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
 
     await page.goto(routes.newsletter.index.href());
 

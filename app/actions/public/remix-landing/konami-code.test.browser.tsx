@@ -19,7 +19,7 @@ const code = [
   "Enter",
 ];
 
-describe("Konami keyboard grace period", () => {
+describe("listenForKonamiCode", () => {
   it("completes without navigation or focused controls receiving reserved keys", async (t) => {
     let onJump = t.mock.fn<(index: number) => void>();
     let onComplete = t.mock.fn();

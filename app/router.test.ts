@@ -13,38 +13,40 @@ describe("app router", () => {
     router = createAppRouter();
   });
 
-  for (let encoding of ["gzip", "deflate", "br"]) {
-    it(
-      `flushes ${encoding} HTML before the response stream finishes`,
-      { timeout: 5_000 },
-      async (t) => {
-        let finish!: () => void;
-        let pending = new Promise<void>((resolve) => {
+  it(
+    "flushes gzip, deflate, and br HTML before the response stream finishes",
+    { timeout: 5_000 },
+    async (t) => {
+      let finish = () => {};
+      let pending = Promise.resolve();
+      let encoder = new TextEncoder();
+      router.get(
+        "/streamed-html",
+        () =>
+          new Response(
+            new ReadableStream({
+              async start(controller) {
+                controller.enqueue(encoder.encode("<main>"));
+                await pending;
+                controller.enqueue(encoder.encode("</main>"));
+                controller.close();
+              },
+            }),
+            { headers: { "Content-Type": "text/html; charset=utf-8" } },
+          ),
+      );
+      let server = await createTestServer((request) => router.fetch(request));
+      t.after(() => {
+        finish();
+        return server.close();
+      });
+
+      // Exercise the HTTP adapter and real decompression, not just headers.
+      for (let encoding of ["gzip", "deflate", "br"]) {
+        pending = new Promise<void>((resolve) => {
           finish = resolve;
         });
-        let encoder = new TextEncoder();
-        router.get(
-          "/streamed-html",
-          () =>
-            new Response(
-              new ReadableStream({
-                async start(controller) {
-                  controller.enqueue(encoder.encode("<main>"));
-                  await pending;
-                  controller.enqueue(encoder.encode("</main>"));
-                  controller.close();
-                },
-              }),
-              { headers: { "Content-Type": "text/html; charset=utf-8" } },
-            ),
-        );
-        let server = await createTestServer((request) => router.fetch(request));
-        t.after(() => {
-          finish();
-          return server.close();
-        });
 
-        // Exercise the HTTP adapter and real decompression, not just headers.
         let response = await fetch(new URL("/streamed-html", server.baseUrl), {
           headers: { "Accept-Encoding": encoding },
           signal: t.signal,
@@ -67,9 +69,9 @@ describe("app router", () => {
           html += value;
         }
         expect(html).toBe("<main></main>");
-      },
-    );
-  }
+      }
+    },
+  );
 
   it("serves the healthcheck route", async () => {
     let response = await router.fetch(
@@ -156,26 +158,23 @@ describe("app router", () => {
     expect(response.headers.get("Location")).toBe(routes.jam.index.href());
   });
 
-  it("rejects protocol-relative-looking paths without redirecting", async () => {
-    let response = await router.fetch("https://remix.run//attacker.example/", {
-      redirect: "manual",
-    });
+  it("rejects protocol-relative paths and unmatched mutations without redirecting", async () => {
+    let protocolRelative = await router.fetch(
+      "https://remix.run//attacker.example/",
+      { redirect: "manual" },
+    );
+    expect(protocolRelative.status).toBe(404);
+    expect(protocolRelative.headers.has("Location")).toBe(false);
 
-    expect(response.status).toBe(404);
-    expect(response.headers.has("Location")).toBe(false);
-  });
-
-  it("does not redirect unmatched mutation requests", async () => {
-    let response = await router.fetch(
+    let unmatchedPost = await router.fetch(
       `http://localhost${routes.jam.index.href()}/`,
       {
         method: "POST",
         redirect: "manual",
       },
     );
-
-    expect(response.status).toBe(404);
-    expect(response.headers.has("Location")).toBe(false);
+    expect(unmatchedPost.status).toBe(404);
+    expect(unmatchedPost.headers.has("Location")).toBe(false);
   });
 
   it("maps legacy redirects from the redirects file", async () => {
@@ -199,80 +198,48 @@ describe("app router", () => {
     expect(await response.text()).toMatch(/<main[ >]/);
   });
 
-  it("allows same-origin browser form posts", async () => {
-    let formData = new FormData();
-    formData.set("theme", "dark");
+  it("enforces cross-origin protection on form posts", async () => {
+    let postTheme = (headers?: HeadersInit) => {
+      let formData = new FormData();
+      formData.set("theme", "dark");
+      return router.fetch(
+        new Request(
+          new URL(routes.jam.y2026.theme.href(), "http://localhost"),
+          {
+            body: formData,
+            headers,
+            method: "POST",
+            redirect: "manual",
+          },
+        ),
+      );
+    };
 
-    let response = await router.fetch(
-      new Request(new URL(routes.jam.y2026.theme.href(), "http://localhost"), {
-        body: formData,
-        headers: {
-          "Sec-Fetch-Site": "same-origin",
-        },
-        method: "POST",
-        redirect: "manual",
-      }),
-    );
-
-    expect(response.status).toBe(303);
-    expect(response.headers.get("Set-Cookie")).toContain(
+    let sameOrigin = await postTheme({ "Sec-Fetch-Site": "same-origin" });
+    expect(sameOrigin.status).toBe(303);
+    expect(sameOrigin.headers.get("Set-Cookie")).toContain(
       "remix_jam_2026_theme",
     );
-  });
 
-  it("allows non-browser form posts without provenance headers", async () => {
-    let formData = new FormData();
-    formData.set("theme", "dark");
+    let nonBrowser = await postTheme();
+    expect(nonBrowser.status).toBe(303);
 
-    let response = await router.fetch(
-      new Request(new URL(routes.jam.y2026.theme.href(), "http://localhost"), {
-        body: formData,
-        method: "POST",
-        redirect: "manual",
-      }),
-    );
+    let crossSite = await postTheme({ "Sec-Fetch-Site": "cross-site" });
+    expect(crossSite.status).toBe(403);
 
-    expect(response.status).toBe(303);
-  });
-
-  it("rejects cross-site browser form posts", async () => {
-    let formData = new FormData();
-    formData.set("theme", "dark");
-
-    let response = await router.fetch(
-      new Request(new URL(routes.jam.y2026.theme.href(), "http://localhost"), {
-        body: formData,
-        headers: {
-          "Sec-Fetch-Site": "cross-site",
-        },
-        method: "POST",
-      }),
-    );
-
-    expect(response.status).toBe(403);
-  });
-
-  it("rejects old-browser cross-origin form posts", async () => {
-    let formData = new FormData();
-    formData.set("theme", "dark");
-
-    let response = await router.fetch(
-      new Request(new URL(routes.jam.y2026.theme.href(), "http://localhost"), {
-        body: formData,
-        headers: {
-          Origin: "https://example.com",
-        },
-        method: "POST",
-      }),
-    );
-
-    expect(response.status).toBe(403);
+    let crossOrigin = await postTheme({ Origin: "https://example.com" });
+    expect(crossOrigin.status).toBe(403);
   });
 });
 
 describe("canonical URLs", () => {
+  let router: ReturnType<typeof createAppRouter>;
+
+  beforeEach(() => {
+    router = createAppRouter();
+  });
+
   it("canonicalizes pages to remix.run without the query string", async () => {
-    let router = createAppRouter();
     let response = await router.fetch(
       "https://staging.example/blog?utm_source=test",
     );
@@ -284,7 +251,6 @@ describe("canonical URLs", () => {
   });
 
   it("keeps the local origin during development", async () => {
-    let router = createAppRouter();
     let response = await router.fetch("http://localhost:44100/brand");
 
     expect(getCanonicalLinks(await response.text())).toEqual([
@@ -293,7 +259,6 @@ describe("canonical URLs", () => {
   });
 
   it("does not canonicalize not-found pages", async () => {
-    let router = createAppRouter();
     let response = await router.fetch("https://remix.run/not-a-route");
 
     expect(response.status).toBe(404);
@@ -301,7 +266,6 @@ describe("canonical URLs", () => {
   });
 
   it("points Markdown representations at their HTML pages", async () => {
-    let router = createAppRouter();
     let [post] = getBlogPostListings();
 
     let postMarkdown = await router.fetch(
@@ -317,8 +281,8 @@ describe("canonical URLs", () => {
     let homeMarkdown = await router.fetch(
       new URL(routes.homeMarkdown.href(), "https://remix.run"),
     );
-    expect(homeMarkdown.headers.get("Link")).toContain(
-      '<https://remix.run/>; rel="canonical"',
+    expect(homeMarkdown.headers.get("Link")).toBe(
+      `<https://remix.run/>; rel="canonical", <${routes.llms.href()}>; rel="describedby"`,
     );
 
     let llms = await router.fetch(

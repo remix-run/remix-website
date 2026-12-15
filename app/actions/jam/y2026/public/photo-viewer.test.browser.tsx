@@ -172,6 +172,7 @@ describe("Jam2026PhotoViewerFrame", () => {
       "[role='dialog'] section",
     )!;
     let [expand] = section.getAnimations() as Animation[];
+    let expandFinished = expand.finished;
     expand.pause();
     expand.currentTime = 100;
     let midway = getComputedStyle(section).transform;
@@ -188,7 +189,7 @@ describe("Jam2026PhotoViewerFrame", () => {
     expect(from.transform).toBe(midway);
     expect(String(to.transform)).toMatch(/^translate\(.+\) scale\([\d.]+\)$/);
     // The cancelled open doesn't bring the card's photo back mid-close.
-    await result.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await result.act(() => expandFinished.catch(() => {}));
     let card = getCard(result.container, "DSC02");
     expect((card.lastElementChild as HTMLElement).style.visibility).toBe(
       "hidden",
@@ -280,6 +281,7 @@ describe("Jam2026PhotoViewerFrame", () => {
   });
 
   it("opens the photos the filmstrip scrolls past, fetching where it stops", async (t) => {
+    let timers = t.useFakeTimers();
     let navigations = mockNavigation(t);
     photoGallery.set(photos);
     t.after(() => photoGallery.set([]));
@@ -299,23 +301,27 @@ describe("Jam2026PhotoViewerFrame", () => {
       return item.offsetLeft + item.offsetWidth / 2 - row.clientWidth / 2;
     };
     expect(Math.abs(row.scrollLeft - centerOf("DSC01"))).toBeLessThan(1);
-    // Let the row's own scroll to the open photo finish.
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    // Let the row's own initial scroll settle before the reader scrolls.
+    await result.act(() => timers.advance(150));
 
     // The reader scrolls to the third photo: it opens on the way, and is
     // fetched once the row stops.
-    row.scrollLeft = centerOf("DSC03");
-    await t.waitFor(
+    await result.act(
       () =>
-        expect(navigations).toEqual([
-          routes.jam.y2026.photos.show.href({ photo: "DSC03" }),
-        ]),
-      { timeout: 2000 },
+        new Promise<void>((resolve) => {
+          row.addEventListener("scroll", () => resolve(), { once: true });
+          row.scrollLeft = centerOf("DSC03");
+        }),
     );
-
     expect(
       result.container.querySelector("#photo-viewer-title")?.textContent,
     ).toBe("DSC03.jpg");
+    expect(navigations).toEqual([]);
+
+    await result.act(() => timers.advance(150));
+    expect(navigations).toEqual([
+      routes.jam.y2026.photos.show.href({ photo: "DSC03" }),
+    ]);
   });
 
   it("opens as soon as a photo is chosen, ahead of the server", async (t) => {
@@ -378,7 +384,7 @@ describe("Jam2026PhotoViewerFrame", () => {
     expect(navigations).toEqual([]);
 
     shrink.finish();
-    await result.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await result.act(() => shrink.finished);
     expect(navigations).toEqual([routes.jam.y2026.index.href()]);
 
     await result.act(() =>
@@ -454,16 +460,12 @@ async function nextFrame(result: ReturnType<typeof render>) {
 function mockNavigation(t: TestContext) {
   let navigations: string[] = [];
   let navigation = window.navigation;
-  let originalNavigate = navigation.navigate;
-  navigation.navigate = ((url: string) => {
+  t.mock.method(navigation, "navigate", ((url: string) => {
     navigations.push(new URL(url, window.location.href).pathname);
     return {
       committed: Promise.resolve(navigation.currentEntry),
       finished: Promise.resolve(navigation.currentEntry),
     } as ReturnType<typeof navigation.navigate>;
-  }) as typeof navigation.navigate;
-  t.after(() => {
-    navigation.navigate = originalNavigate;
-  });
+  }) as typeof navigation.navigate);
   return navigations;
 }

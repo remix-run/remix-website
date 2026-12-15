@@ -1,24 +1,12 @@
 import { expect, type Page } from "@playwright/test";
 import { createTestServer } from "remix/node-fetch-server/test";
-import { beforeEach, describe, it } from "remix/test";
+import { afterAll, beforeAll, describe, it } from "remix/test";
 
 import { DOCUMENT_REDIRECT_HEADER } from "../app/actions/public/document-redirect.ts";
 import { createAppRouter } from "../app/router.ts";
 import { routes } from "../app/routes.ts";
 import type { NewsletterRepository } from "../app/actions/newsletter/archive.ts";
 import { swallowAbortErrors } from "../test/setup.ts";
-
-let emptyNewsletterRepository: NewsletterRepository = {
-  async listSummaries() {
-    return [];
-  },
-  async getIssue() {
-    return null;
-  },
-  async getImage() {
-    return null;
-  },
-};
 
 let newsletterIssueRepository: NewsletterRepository = {
   async listSummaries() {
@@ -71,6 +59,16 @@ async function expectLandingNavReady(page: Page) {
   ).toBeVisible();
 }
 
+// Stand in for the YouTube livestream embed on Jam 2026 so tests stay off the network.
+async function stubLivestream(page: Page) {
+  await page.route("https://www.youtube.com/embed/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<button>Play</button>",
+    }),
+  );
+}
+
 async function trackUnstyledBlogFrames(page: Page) {
   await page.evaluate(() => {
     let navigationState = window as Window & {
@@ -93,17 +91,24 @@ async function trackUnstyledBlogFrames(page: Page) {
 }
 
 describe("Navigation", () => {
-  let router: ReturnType<typeof createAppRouter>;
+  let server: Awaited<ReturnType<typeof createTestServer>>;
+  let sharedServer: { baseUrl: string; close(): Promise<void> };
 
-  beforeEach(() => {
-    router = createAppRouter({
-      newsletterRepository: emptyNewsletterRepository,
-    });
+  beforeAll(async () => {
+    server = await createTestServer(
+      swallowAbortErrors(
+        createAppRouter({ newsletterRepository: newsletterIssueRepository }),
+      ),
+    );
+    sharedServer = { baseUrl: server.baseUrl, close: async () => {} };
   });
 
-  it("keeps the shared header link order on desktop and mobile", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+  afterAll(async () => {
+    await server.close();
+  });
+
+  it("shared header keeps link order and active hover styling", async (t) => {
+    let page = await t.serve(sharedServer);
     await page.goto(routes.blog.index.href());
 
     let expectedLinks = [
@@ -120,13 +125,24 @@ describe("Navigation", () => {
     await expect(page.locator('header nav[aria-label="Mobile"] a')).toHaveText(
       expectedLinks,
     );
+
+    let docsLink = page
+      .locator('header nav[aria-label="Main"] a')
+      .filter({ hasText: "Docs" });
+    await docsLink.hover();
+    await expect(docsLink).toHaveCSS("color", "rgb(0, 116, 192)");
+    await expect(docsLink).toHaveCSS("text-decoration-line", "none");
+
+    let currentLink = page
+      .locator('header nav[aria-label="Main"] a')
+      .filter({ hasText: "Blog" });
+    await currentLink.hover();
+    await expect(currentLink).toHaveCSS("color", "rgb(0, 116, 192)");
+    await expect(currentLink).toHaveCSS("text-decoration-line", "none");
   });
 
-  it("marks the current shared section on index and detail pages", async (t) => {
-    let handler = swallowAbortErrors(
-      createAppRouter({ newsletterRepository: newsletterIssueRepository }),
-    );
-    let page = await t.serve(await createTestServer(handler));
+  it("marks the current shared section on index and detail pages, and none elsewhere", async (t) => {
+    let page = await t.serve(sharedServer);
 
     for (let [href, sectionHref] of [
       [routes.blog.index.href(), routes.blog.index.href()],
@@ -146,57 +162,23 @@ describe("Navigation", () => {
         await expect(nav.locator('a[aria-current="page"]')).toHaveCount(1);
       }
     }
-  });
 
-  it("does not mark links current when no section is selected", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
     await page.goto(routes.brand.href());
-
     for (let navLabel of ["Main", "Mobile"]) {
       let nav = page.locator(`header nav[aria-label="${navLabel}"]`);
       await expect(nav.locator('a[aria-current="page"]')).toHaveCount(0);
     }
   });
 
-  it("uses the active color without an underline for nav hover", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
-    await page.goto(routes.blog.index.href());
-
-    let docsLink = page
-      .locator('header nav[aria-label="Main"] a')
-      .filter({ hasText: "Docs" });
-    await docsLink.hover();
-
-    await expect(docsLink).toHaveCSS("color", "rgb(0, 116, 192)");
-    await expect(docsLink).toHaveCSS("text-decoration-line", "none");
-
-    let currentLink = page.locator('header nav[aria-label="Main"] a').filter({
-      hasText: "Blog",
-    });
-    await currentLink.hover();
-
-    await expect(currentLink).toHaveCSS("color", "rgb(0, 116, 192)");
-    await expect(currentLink).toHaveCSS("text-decoration-line", "none");
-  });
-
-  it("keeps the homepage navigation in the shared order", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+  it("homepage navigation keeps link order and switches to the menu before hiding the scroll hint", async (t) => {
+    let page = await t.serve(sharedServer);
     await page.goto(routes.home.href());
     await expectLandingNavReady(page);
 
-    let desktopLinks = page
-      .locator('header nav[aria-label="Primary"]')
-      .first()
-      .locator("a");
-    let mobileLinks = page
-      .locator('header nav[aria-label="Primary"]')
-      .last()
-      .locator("a");
+    let desktopNav = page.locator('header nav[aria-label="Primary"]').first();
+    let mobileNav = page.locator('header nav[aria-label="Primary"]').last();
 
-    expect(await desktopLinks.allTextContents()).toEqual([
+    expect(await desktopNav.locator("a").allTextContents()).toEqual([
       "[D] docs",
       "[G] github",
       "[B] blog",
@@ -204,7 +186,7 @@ describe("Navigation", () => {
       "[J] jam",
       "[S] store",
     ]);
-    expect(await mobileLinks.allTextContents()).toEqual([
+    expect(await mobileNav.locator("a").allTextContents()).toEqual([
       "docs",
       "github",
       "blog",
@@ -212,14 +194,7 @@ describe("Navigation", () => {
       "jam",
       "store",
     ]);
-  });
 
-  it("switches to the menu before hiding the homepage scroll hint", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
-    await page.goto(routes.home.href());
-
-    let desktopNav = page.locator('header nav[aria-label="Primary"]').first();
     let menuButton = page.getByRole("button", { name: "Open menu" });
     let scrollHint = page.getByText("scroll or press ↓ and ↑", { exact: true });
 
@@ -241,8 +216,7 @@ describe("Navigation", () => {
   });
 
   it("activates blog post typography on client navigation", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     await page.goto(routes.blog.index.href());
 
     let postHref = routes.blog.post.href({ slug: "react-router-v8" });
@@ -259,8 +233,7 @@ describe("Navigation", () => {
   });
 
   it("home/blog navigation stays client-side and syncs document state", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     await page.emulateMedia({ colorScheme: "dark" });
     await page.goto(routes.home.href());
     await expect(
@@ -312,8 +285,7 @@ describe("Navigation", () => {
   });
 
   it("hands enhanced document redirects back to the browser", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     await page.route(
       `**${routes.newsletter.subscribe.href()}`,
       async (route) => {
@@ -348,8 +320,7 @@ describe("Navigation", () => {
   });
 
   it("renders HTML error documents from client navigations in place", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     // Remix's default frame resolver rejects every 5xx; the app keeps HTML
     // error documents for page navigations.
     await page.route(`**${routes.brand.href()}`, (route) =>
@@ -379,8 +350,8 @@ describe("Navigation", () => {
   });
 
   it("Remix history page to Jam 2026 applies Jam head content", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
+    await stubLivestream(page);
     await page.goto(routes.remixHistory.index.href());
 
     await expectClientNavigation(
@@ -402,8 +373,8 @@ describe("Navigation", () => {
   });
 
   it("landing nav to Jam 2026 stays client-side and Back restores the landing page", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
+    await stubLivestream(page);
     await page.goto(routes.home.href());
     await expectLandingNavReady(page);
 
@@ -436,8 +407,7 @@ describe("Navigation", () => {
   });
 
   it("header wordmark context menu uses client navigation for brand", async (t) => {
-    let handler = swallowAbortErrors(router);
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     await page.goto(routes.blog.index.href());
 
     let remixLink = page.locator('header a[aria-label="Remix"]').first();
