@@ -12,20 +12,19 @@ describe("JamGalleryModalHost", () => {
     let previousScrollbarGutter = root.style.scrollbarGutter;
     let previousUrl = window.location.href;
     let navigation = window.navigation;
-    let originalNavigate = navigation.navigate;
     let navigatedTo: string | undefined;
     let galleryHref = routes.jam.y2025.gallery.index.href();
 
     window.history.replaceState(null, "", `${galleryHref}?photo=0`);
-    navigation.navigate = ((destination: string | URL) => {
+    t.mock.method(navigation, "navigate", ((destination: string | URL) => {
       navigatedTo = String(destination);
       return {
         committed: Promise.resolve(navigation.currentEntry),
         finished: Promise.resolve(navigation.currentEntry),
       } as ReturnType<typeof navigation.navigate>;
-    }) as typeof navigation.navigate;
+    }) as typeof navigation.navigate);
     t.after(() => {
-      navigation.navigate = originalNavigate;
+      window.sessionStorage.removeItem("jam-gallery-pending-chevron-focus");
       window.history.replaceState(null, "", previousUrl);
       root.style.overflow = previousOverflow;
       root.style.scrollbarGutter = previousScrollbarGutter;

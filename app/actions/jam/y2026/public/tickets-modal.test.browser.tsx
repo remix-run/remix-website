@@ -10,25 +10,23 @@ import { routes } from "../../../../routes.ts";
 
 describe("Jam2026TicketsModal", () => {
   let originalHead: string;
+  let originalOverflow: string;
+  let originalScrollbarGutter: string;
 
   beforeEach(() => {
     originalHead = document.head.innerHTML;
+    originalOverflow = document.documentElement.style.overflow;
+    originalScrollbarGutter = document.documentElement.style.scrollbarGutter;
   });
 
   afterEach(() => {
     document.head.innerHTML = originalHead;
+    document.documentElement.style.overflow = originalOverflow;
+    document.documentElement.style.scrollbarGutter = originalScrollbarGutter;
   });
 
   it("applies modal effects and renders frame navigation controls", async (t) => {
     let homeHref = routes.jam.y2026.index.href();
-    let previousOverflow = document.documentElement.style.overflow;
-    let previousScrollbarGutter =
-      document.documentElement.style.scrollbarGutter;
-
-    t.after(() => {
-      document.documentElement.style.overflow = previousOverflow;
-      document.documentElement.style.scrollbarGutter = previousScrollbarGutter;
-    });
 
     let result = render(
       <div>
@@ -38,15 +36,10 @@ describe("Jam2026TicketsModal", () => {
     );
     t.after(result.cleanup);
 
-    await result.act(
-      () =>
-        new Promise<void>((resolve) => {
-          requestAnimationFrame(() => resolve());
-        }),
-    );
+    await nextFrame(result);
 
     let dialog = result.container.querySelector('[role="dialog"]');
-    expect(Boolean(dialog)).toBe(true);
+    expect(dialog).not.toBe(null);
     expect(dialog?.getAttribute("aria-modal")).toBe("true");
     expect(document.activeElement).toBe(
       result.container.querySelector(
@@ -242,39 +235,35 @@ describe("Jam2026TicketsModal", () => {
   });
 
   it("restores page scroll after the close frame navigation", async (t) => {
-    let previousOverflow = document.documentElement.style.overflow;
-    let previousScrollbarGutter =
-      document.documentElement.style.scrollbarGutter;
+    let timers = t.useFakeTimers();
     let previousScrollX = window.scrollX;
     let previousScrollY = window.scrollY;
-    let originalMatchMedia = window.matchMedia;
     let navigation = window.navigation;
-    let originalNavigate = navigation.navigate;
 
-    window.matchMedia = (query) =>
-      ({
-        matches: query === "(prefers-reduced-motion: reduce)",
-        media: query,
-        onchange: null,
-        addListener() {},
-        removeListener() {},
-        addEventListener() {},
-        removeEventListener() {},
-        dispatchEvent: () => false,
-      }) as MediaQueryList;
-    navigation.navigate = (() => {
+    t.mock.method(
+      window,
+      "matchMedia",
+      (query: string) =>
+        ({
+          matches: query === "(prefers-reduced-motion: reduce)",
+          media: query,
+          onchange: null,
+          addListener() {},
+          removeListener() {},
+          addEventListener() {},
+          removeEventListener() {},
+          dispatchEvent: () => false,
+        }) as MediaQueryList,
+    );
+    t.mock.method(navigation, "navigate", (() => {
       window.scrollTo(0, 0);
       return {
         committed: Promise.resolve(navigation.currentEntry),
         finished: Promise.resolve(navigation.currentEntry),
       } as ReturnType<typeof navigation.navigate>;
-    }) as typeof navigation.navigate;
+    }) as typeof navigation.navigate);
 
     t.after(() => {
-      window.matchMedia = originalMatchMedia;
-      navigation.navigate = originalNavigate;
-      document.documentElement.style.overflow = previousOverflow;
-      document.documentElement.style.scrollbarGutter = previousScrollbarGutter;
       window.scrollTo(previousScrollX, previousScrollY);
     });
 
@@ -293,7 +282,6 @@ describe("Jam2026TicketsModal", () => {
     await result.act(() => {
       result.root.render(renderModal(true));
     });
-    await result.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
     expect(window.scrollY).toBe(360);
 
@@ -304,27 +292,13 @@ describe("Jam2026TicketsModal", () => {
         )!
         .click();
     });
-    await result.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-    await result.act(
-      () =>
-        new Promise<void>((resolve) => {
-          window.requestAnimationFrame(() => resolve());
-        }),
-    );
+    await result.act(() => timers.advanceAsync(0));
+    await nextFrame(result);
 
     expect(window.scrollY).toBe(360);
   });
 
   it("releases modal page effects when closing animation starts", async (t) => {
-    let previousOverflow = document.documentElement.style.overflow;
-    let previousScrollbarGutter =
-      document.documentElement.style.scrollbarGutter;
-
-    t.after(() => {
-      document.documentElement.style.overflow = previousOverflow;
-      document.documentElement.style.scrollbarGutter = previousScrollbarGutter;
-    });
-
     let result = render(
       <div>
         <main id={jam2026ModalConfig.pageBackgroundId}>Page content</main>
@@ -333,7 +307,7 @@ describe("Jam2026TicketsModal", () => {
     );
     t.after(result.cleanup);
 
-    await result.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    await result.act(() => {});
 
     let background = result.container.querySelector(
       `#${jam2026ModalConfig.pageBackgroundId}`,
@@ -348,14 +322,22 @@ describe("Jam2026TicketsModal", () => {
         )!
         .click();
     });
-    await result.act(() => new Promise((resolve) => setTimeout(resolve, 0)));
 
     expect(
       result.container
         .querySelector("section[role='dialog']")
         ?.getAttribute("data-state"),
     ).toBe("closing");
-    expect(document.documentElement.style.overflow).toBe(previousOverflow);
+    expect(document.documentElement.style.overflow).toBe(originalOverflow);
     expect(background.hasAttribute("inert")).toBe(false);
   });
 });
+
+async function nextFrame(result: ReturnType<typeof render>) {
+  await result.act(
+    () =>
+      new Promise<void>((resolve) => {
+        window.requestAnimationFrame(() => resolve());
+      }),
+  );
+}

@@ -1,24 +1,28 @@
 import { expect } from "remix/assert";
-import { describe, it, type TestContext } from "remix/test";
+import { describe, it } from "remix/test";
 import { render } from "remix/component/test";
 
 import { CreateRemixCommand } from "./create-remix-command.tsx";
 import { landingContent } from "../landing-content.ts";
 
 describe("CreateRemixCommand", () => {
-  it("switches package runners and copies the selected command", async (t) => {
-    let copiedText = "";
-    stubClipboard(t, (text) => {
-      copiedText = text;
-      return Promise.resolve();
-    });
+  it("switches package runners, copies the selected command, and resets feedback", async (t) => {
+    let timers = t.useFakeTimers();
+    let writeText = t.mock.method(navigator.clipboard, "writeText", () =>
+      Promise.resolve(),
+    );
 
+    let previousScrollX = window.scrollX;
+    let previousScrollY = window.scrollY;
     let result = render(
       <div style={{ minHeight: "1600px", paddingTop: "420px" }}>
         <CreateRemixCommand />
       </div>,
     );
-    t.after(result.cleanup);
+    t.after(() => {
+      result.cleanup();
+      window.scrollTo(previousScrollX, previousScrollY);
+    });
     window.scrollTo(0, 0);
 
     let runnerButton = getRunnerButton(result.container);
@@ -26,34 +30,43 @@ describe("CreateRemixCommand", () => {
     await result.act(() => runnerButton.click());
     expect(window.scrollY).toBe(scrollYBeforeOpen);
 
+    let expectedCommand = `pnpm dlx remix new ${landingContent.projectDirectory}`;
     await chooseRunner(result, "pnpm");
     expect(result.container.querySelector("code")?.textContent).toBe(
-      `pnpm dlx remix new ${landingContent.projectDirectory}`,
+      expectedCommand,
     );
 
-    await result.act(() => getCopyButton(result.container).click());
-    expect(copiedText).toBe(
-      `pnpm dlx remix new ${landingContent.projectDirectory}`,
-    );
+    let copyButton = getCopyButton(result.container);
+    let status = result.container.querySelector('[role="status"]')!;
+    await result.act(() => copyButton.click());
+    expect(writeText).toHaveBeenCalledWith(expectedCommand);
+    expect(copyButton.dataset.copyStatus).toBe("copied");
+    expect(status.textContent).toBe("Create command copied");
+
+    await result.act(() => timers.advance(1800));
+    expect(copyButton.dataset.copyStatus).toBe("idle");
+    expect(status.textContent).toBe("");
   });
 
   it("ignores copy feedback after the selected runner changes", async (t) => {
-    let copiedText = "";
     let resolveWrite!: () => void;
     let writeFinished = new Promise<void>((resolve) => {
       resolveWrite = resolve;
     });
-    stubClipboard(t, (text) => {
-      copiedText = text;
-      return writeFinished;
-    });
+    let writeText = t.mock.method(
+      navigator.clipboard,
+      "writeText",
+      () => writeFinished,
+    );
 
     let result = render(<CreateRemixCommand />);
     t.after(result.cleanup);
 
     let copyButton = getCopyButton(result.container);
     await result.act(() => copyButton.click());
-    expect(copiedText).toBe(`npx remix new ${landingContent.projectDirectory}`);
+    expect(writeText).toHaveBeenCalledWith(
+      `npx remix new ${landingContent.projectDirectory}`,
+    );
 
     await result.act(() => getRunnerButton(result.container).click());
     await chooseRunner(result, "pnpm");
@@ -72,7 +85,9 @@ describe("CreateRemixCommand", () => {
   });
 
   it("announces when the clipboard rejects the copy", async (t) => {
-    stubClipboard(t, () => Promise.reject(new Error("Permission denied")));
+    t.mock.method(navigator.clipboard, "writeText", () =>
+      Promise.reject(new Error("Permission denied")),
+    );
 
     let result = render(<CreateRemixCommand />);
     t.after(result.cleanup);
@@ -88,24 +103,6 @@ describe("CreateRemixCommand", () => {
 });
 
 type RenderResult = ReturnType<typeof render>;
-
-function stubClipboard(
-  t: TestContext,
-  writeText: (text: string) => Promise<void>,
-) {
-  let descriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
-  Object.defineProperty(navigator, "clipboard", {
-    configurable: true,
-    value: { writeText },
-  });
-  t.after(() => {
-    if (descriptor) {
-      Object.defineProperty(navigator, "clipboard", descriptor);
-    } else {
-      Reflect.deleteProperty(navigator, "clipboard");
-    }
-  });
-}
 
 function getRunnerButton(container: HTMLElement) {
   return container.querySelector<HTMLButtonElement>(

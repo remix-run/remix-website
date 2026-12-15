@@ -7,12 +7,14 @@ import { LandingNav } from "./landing-nav.tsx";
 import { landingContent } from "../landing-content.ts";
 
 describe("LandingNav", () => {
-  it("moves between sections without hijacking handled keys or editable fields", async (t) => {
+  it("moves between sections on links and buttons without hijacking handled keys or editable fields", async (t) => {
     let activeIndexRef = { current: 1 };
     let onJump = t.mock.fn<(index: number) => void>();
     let result = render(
       <div>
         <input aria-label="Editable" />
+        <a href="#section">Section</a>
+        <button type="button">Copy</button>
         <LandingNav
           activeIndexRef={activeIndexRef}
           totalSections={3}
@@ -37,38 +39,28 @@ describe("LandingNav", () => {
 
     let input = result.container.querySelector("input")!;
     input.focus();
-    input.dispatchEvent(keydown("ArrowDown"));
+    await result.act(() => input.dispatchEvent(keydown("ArrowDown")));
     expect(onJump).toHaveBeenCalledTimes(2);
-  });
-
-  it("keeps section shortcuts working while a link or button has focus", async (t) => {
-    let onJump = t.mock.fn<(index: number) => void>();
-    let result = render(
-      <div>
-        <a href="#section">Section</a>
-        <button type="button">Copy</button>
-        <LandingNav
-          activeIndexRef={{ current: 0 }}
-          totalSections={3}
-          onJump={onJump}
-          scrollYRef={{ current: 0 }}
-        />
-      </div>,
-    );
-    t.after(result.cleanup);
 
     let link = result.container.querySelector("a")!;
     link.focus();
     await result.act(() => link.dispatchEvent(keydown("ArrowDown")));
-    expect(onJump).toHaveBeenCalledTimes(1);
+    expect(onJump).toHaveBeenCalledTimes(3);
+    expect(onJump).toHaveBeenCalledWith(1);
 
     let button = result.container.querySelector("button")!;
     button.focus();
     await result.act(() => button.dispatchEvent(keydown("ArrowDown")));
-    expect(onJump).toHaveBeenCalledTimes(2);
+    expect(onJump.mock.calls.map((call) => call.arguments)).toEqual([
+      [2],
+      [0],
+      [1],
+      [1],
+    ]);
   });
 
   it("keeps package-runner typeahead out of global navigation shortcuts", async (t) => {
+    let initialPathname = window.location.pathname;
     let onJump = t.mock.fn<(index: number) => void>();
     let result = render(
       <div>
@@ -113,6 +105,7 @@ describe("LandingNav", () => {
     expect(result.container.querySelector("code")?.textContent).toBe(
       `bunx remix new ${landingContent.projectDirectory}`,
     );
+    expect(window.location.pathname).toBe(initialPathname);
     expect(onJump).not.toHaveBeenCalled();
   });
 });

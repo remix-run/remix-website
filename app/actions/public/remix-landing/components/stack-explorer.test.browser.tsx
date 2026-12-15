@@ -20,6 +20,10 @@ describe("StackExplorer", () => {
     let dataPanel = result.container.querySelector<HTMLElement>(
       `#${CSS.escape(data.getAttribute("aria-controls")!)}`,
     )!;
+    expect(dataPanel.hidden).toBe(false);
+    expect(
+      dataPanel.querySelector('[data-stack-category-content="data"]'),
+    ).not.toBeNull();
     expect(dataPanel.getAnimations({ subtree: true })).toHaveLength(0);
 
     let tables = Array.from(
@@ -31,6 +35,10 @@ describe("StackExplorer", () => {
     let tablesPanel = result.container.querySelector<HTMLElement>(
       `#${CSS.escape(tables.getAttribute("aria-controls")!)}`,
     )!;
+    expect(tablesPanel.hidden).toBe(false);
+    expect(
+      tablesPanel.querySelector('[data-stack-example-content="tables"]'),
+    ).not.toBeNull();
     expect(tablesPanel.getAnimations({ subtree: true })).toHaveLength(0);
   });
 });

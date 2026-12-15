@@ -4,30 +4,37 @@ import { describe, it } from "remix/test";
 import { focusTrap } from "./focus-trap.ts";
 
 describe("focusTrap", () => {
-  it("keeps keyboard focus inside the mixed element", async (t) => {
+  it("keeps keyboard focus inside the mixed element", (t) => {
     let result = render(<FocusTrapTest />);
     t.after(result.cleanup);
 
-    let before = result.$("#before")!;
     let first = result.$("#first")!;
     let last = result.$("#last")!;
     let after = result.$("#after")!;
 
+    // Focusing an element outside the trap immediately pulls focus back in.
     after.focus();
-    await tab();
     expect(document.activeElement).toBe(first);
 
+    // Tabbing when focus is outside the trap (e.g. on document.body) enters at the matching boundary.
+    first.blur();
+    expect(document.activeElement).toBe(document.body);
+    dispatchTab({ shiftKey: false });
+    expect(document.activeElement).toBe(first);
+
+    first.blur();
+    expect(document.activeElement).toBe(document.body);
+    dispatchTab({ shiftKey: true });
+    expect(document.activeElement).toBe(last);
+
+    // Tabbing past the first or last focusable element wraps around.
     first.focus();
-    await shiftTab();
+    dispatchTab({ shiftKey: true });
     expect(document.activeElement).toBe(last);
 
     last.focus();
-    await tab();
+    dispatchTab({ shiftKey: false });
     expect(document.activeElement).toBe(first);
-
-    before.focus();
-    await shiftTab();
-    expect(document.activeElement).toBe(last);
   });
 
   it("takes focus back when an iframe outside the trap focuses itself", async (t) => {
@@ -44,10 +51,17 @@ describe("focusTrap", () => {
     t.after(() => iframe.remove());
     await loaded;
 
+    let timers = t.useFakeTimers();
+    let blurred = new Promise<void>((resolve) => {
+      window.addEventListener("blur", () => resolve(), { once: true });
+    });
+
     first.focus();
     iframe.contentDocument!.querySelector("button")!.focus();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await blurred;
+    expect(document.activeElement).toBe(iframe);
 
+    timers.advance(0);
     expect(document.activeElement).toBe(first);
   });
 });
@@ -66,15 +80,7 @@ function FocusTrapTest() {
   );
 }
 
-async function tab() {
-  await dispatchTab({ shiftKey: false });
-}
-
-async function shiftTab() {
-  await dispatchTab({ shiftKey: true });
-}
-
-async function dispatchTab(init: { shiftKey: boolean }) {
+function dispatchTab(init: { shiftKey: boolean }) {
   document.dispatchEvent(
     new KeyboardEvent("keydown", {
       bubbles: true,
