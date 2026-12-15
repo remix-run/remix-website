@@ -21,7 +21,10 @@ import {
   getBlogImageAsset,
 } from "../../utils/blog-image-assets.ts";
 import { CACHE } from "../../utils/cache-control.ts";
-import { getCanonicalUrl } from "../../utils/public/canonical-url.ts";
+import {
+  getCanonicalOrigin,
+  getCanonicalUrl,
+} from "../../utils/public/canonical-url.ts";
 import { getSocialHeadTags } from "../../utils/social-head-tags.ts";
 import { getBlogPost, getRawBlogPostMarkdown } from "../../data/blog.ts";
 import { StatusErrorDocument } from "../../ui/not-found-page.tsx";
@@ -85,7 +88,7 @@ export default createController(routes.blog, {
           slug={slug}
           post={post}
           images={images}
-          socialImageUrl={getPostSocialImageUrl(post, slug, request.url)}
+          socialImageUrl={getPostSocialImageUrl(slug, request.url)}
         />,
         { headers: CACHE.PREFETCHABLE_DOCUMENT },
       );
@@ -367,26 +370,8 @@ async function loadBlogPostImages(
   };
 }
 
-function getPostSocialImageUrl(
-  post: Awaited<ReturnType<typeof getBlogPost>>,
-  slug: string,
-  requestUrl: string,
-) {
-  let ogImageUrl = new URL(
-    routes.blogOgImage.href({ slug }),
-    new URL(requestUrl).origin,
-  );
-  ogImageUrl.searchParams.set("title", post.title);
-  ogImageUrl.searchParams.set("date", post.dateDisplay);
-  for (let author of post.authors) {
-    ogImageUrl.searchParams.append("authorName", author.name);
-    ogImageUrl.searchParams.append("authorTitle", author.title);
-  }
-  if (post.ogImage) {
-    ogImageUrl.searchParams.set("ogImage", post.ogImage);
-  }
-
-  return ogImageUrl.toString();
+function getPostSocialImageUrl(slug: string, requestUrl: string) {
+  return `${getCanonicalOrigin(new URL(requestUrl))}${routes.blogOgImage.href({ slug })}`;
 }
 
 let blogHeroImageSizes =

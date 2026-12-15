@@ -5,6 +5,7 @@ import { CACHE } from "../utils/cache-control.ts";
 interface RateLimitOptions {
   windowMs?: number;
   max?: number;
+  maxEntries?: number;
   keyGenerator?: (context: Parameters<Middleware>[0]) => string;
   skip?: (context: Parameters<Middleware>[0]) => boolean;
   skipLocalhost?: boolean;
@@ -18,12 +19,15 @@ interface RateLimitEntry {
 export function rateLimit({
   windowMs = 2 * 60 * 1000,
   max = 1000,
+  maxEntries = 10_000,
   keyGenerator = getClientIp,
   skip,
   skipLocalhost = false,
 }: RateLimitOptions = {}): Middleware {
-  if (windowMs <= 0 || max <= 0) {
-    throw new Error("rateLimit options `windowMs` and `max` must be > 0");
+  if (windowMs <= 0 || max <= 0 || maxEntries <= 0) {
+    throw new Error(
+      "rateLimit options `windowMs`, `max`, and `maxEntries` must be > 0",
+    );
   }
 
   let hits = new Map<string, RateLimitEntry>();
@@ -44,7 +48,17 @@ export function rateLimit({
 
     let data = hits.get(ip);
     if (!data || now > data.resetTime) {
+      if (!data && hits.size >= maxEntries) {
+        cleanupExpiredEntries(hits, now);
+        if (hits.size >= maxEntries) {
+          let oldestKey = hits.keys().next().value;
+          if (oldestKey !== undefined) {
+            hits.delete(oldestKey);
+          }
+        }
+      }
       data = { count: 0, resetTime: now + windowMs };
+      hits.delete(ip);
       hits.set(ip, data);
     }
 
@@ -80,8 +94,8 @@ function cleanupExpiredEntries(hits: Map<string, RateLimitEntry>, now: number) {
 
 function getClientIp(context: Parameters<Middleware>[0]) {
   let headers = [
-    "cf-connecting-ip",
-    "true-client-ip",
+    "fly-client-ip",
+    "fastly-client-ip",
     "x-real-ip",
     "x-forwarded-for",
   ];

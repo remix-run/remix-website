@@ -29,11 +29,11 @@ ENV MALLOC_ARENA_MAX="2"
 
 WORKDIR /remixapp
 
-COPY --chown=node:node --from=production-deps /remixapp/node_modules /remixapp/node_modules
-COPY --chown=node:node app ./app
-COPY --chown=node:node public ./public
-COPY --chown=node:node server.ts warm-image-cache.ts tsconfig.json remix.json _redirects package.json ./
-COPY --chown=node:node data ./data
+COPY --from=production-deps /remixapp/node_modules /remixapp/node_modules
+COPY app ./app
+COPY public ./public
+COPY server.ts warm-image-cache.ts tsconfig.json remix.json _redirects package.json ./
+COPY data ./data
 
 # Resize blog images at build time so new machines don't do it in their first
 # requests. The cache only ships with the image it was built from, so a fixed

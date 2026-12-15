@@ -13,7 +13,7 @@ function createContext(pathname: string) {
 describe("catchall route", () => {
   it("normalizes trailing slashes without dropping queries or adding extra hops", () => {
     let cases: Array<[string, string]> = [
-      ["/blog/?q=routes", "https://remix.run/blog?q=routes"],
+      ["/blog/?q=routes", "/blog?q=routes"],
       ["/docs/en/main/guides/", "https://v2.remix.run/docs/guides/"],
     ];
 

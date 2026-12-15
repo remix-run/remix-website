@@ -24,13 +24,13 @@ function RemixHistoryPage(handle: Handle<{ requestUrl: string }>) {
   return () => (
     <Document
       title="The History of Remix"
-      description="How Remix got here: a React Router feature branch that became a full stack framework, merged into React Router, and reimagined as Remix 3."
+      description="How Remix got here: Remix 1–2 grew out of React Router into a full stack framework, merged back into React Router v7, and was reimagined as Remix 3."
       forceTheme="light"
       headTags={getSocialHeadTags({
         requestUrl: handle.props.requestUrl,
         title: "The History of Remix",
         description:
-          "How Remix got here: a React Router feature branch that became a full stack framework, merged into React Router, and reimagined as Remix 3.",
+          "How Remix got here: Remix 1–2 grew out of React Router into a full stack framework, merged back into React Router v7, and was reimagined as Remix 3.",
       })}
     >
       <div

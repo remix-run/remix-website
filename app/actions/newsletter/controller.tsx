@@ -162,6 +162,7 @@ export function createNewsletterController(repository: NewsletterRepository) {
             "Content-Type": image.contentType,
             "Cache-Control": CACHE.RESOURCE,
             "Content-Length": String(image.bytes.byteLength),
+            "Content-Security-Policy": "default-src 'none'; sandbox",
           },
         });
       },

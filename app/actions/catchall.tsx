@@ -81,9 +81,7 @@ function getCatchallRedirect(url: URL): string | null {
   }
 
   if (pathname !== url.pathname) {
-    let normalized = new URL(url.toString());
-    normalized.pathname = pathname;
-    return normalized.toString();
+    return `${pathname}${url.search}`;
   }
 
   return null;

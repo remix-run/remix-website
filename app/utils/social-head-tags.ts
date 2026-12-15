@@ -1,5 +1,6 @@
 import type { ManagedHeadTag } from "../ui/public/document-head.ts";
 import { assetPaths } from "./public/asset-paths.ts";
+import { getCanonicalOrigin } from "./public/canonical-url.ts";
 import { createSocialHeadTags } from "./public/social-head-tags.ts";
 
 type SocialHeadTagsProps = {
@@ -15,10 +16,11 @@ type SocialHeadTagsProps = {
 
 export function getSocialHeadTags(props: SocialHeadTagsProps) {
   let requestUrl = new URL(props.requestUrl);
-  let pageUrl = props.url ?? `${requestUrl.origin}${requestUrl.pathname}`;
+  let canonicalOrigin = getCanonicalOrigin(requestUrl);
+  let pageUrl = props.url ?? `${canonicalOrigin}${requestUrl.pathname}`;
   let imageUrl = resolveUrl(
     props.image ?? assetPaths.marketing.defaultOgImage,
-    requestUrl,
+    `${canonicalOrigin}${requestUrl.pathname}`,
   );
 
   return createSocialHeadTags({
@@ -32,8 +34,8 @@ export function getSocialHeadTags(props: SocialHeadTagsProps) {
   }) satisfies ManagedHeadTag[];
 }
 
-function resolveUrl(value: string, requestUrl: URL) {
+function resolveUrl(value: string, baseUrl: string) {
   if (/^https?:\/\//.test(value)) return value;
 
-  return new URL(value, requestUrl).toString();
+  return new URL(value, baseUrl).toString();
 }
