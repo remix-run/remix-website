@@ -81,8 +81,6 @@ function fakeRepository(options: {
   };
 }
 
-// Re-import the real error class so instanceof checks match the controller.
-
 function routerWith(repo: NewsletterRepository) {
   let router = createRouteTestRouter();
   router.map(routes.newsletter, createNewsletterController(repo));
@@ -315,32 +313,23 @@ describe("Newsletter issue route", () => {
     );
   });
 
-  it("returns 404 for a missing issue", async () => {
-    let repo = fakeRepository({ issues: new Map() });
-    let router = routerWith(repo);
+  it("returns an uncacheable 404 for missing or non-numeric issues", async () => {
+    let router = routerWith(fakeRepository({ issues: new Map() }));
 
-    let response = await router.fetch(
+    for (let url of [
       new URL(
         routes.newsletter.issue.href({ number: 999 }),
         "http://localhost:3000",
       ),
-    );
-
-    expect(response.status).toBe(404);
-  });
-
-  it("returns 404 for a non-numeric issue param", async () => {
-    let repo = fakeRepository({ issues: new Map() });
-    let router = routerWith(repo);
-
-    let response = await router.fetch(
       new URL("http://localhost:3000/newsletter/not-a-number"),
-    );
-
-    expect(response.status).toBe(404);
+    ]) {
+      let response = await router.fetch(url);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    }
   });
 
-  it("returns 503 when upstream is unavailable", async () => {
+  it("returns an uncacheable 503 when upstream is unavailable", async () => {
     let repo = fakeRepository({ unavailable: true });
     let router = routerWith(repo);
 
@@ -352,6 +341,7 @@ describe("Newsletter issue route", () => {
     );
 
     expect(response.status).toBe(503);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
   });
 });
 
@@ -391,60 +381,46 @@ describe("Newsletter image route", () => {
       String(pngImage().bytes.byteLength),
     );
     let body = await response.arrayBuffer();
-    expect(body.byteLength).toBe(pngImage().bytes.byteLength);
+    expect(new Uint8Array(body)).toEqual(pngImage().bytes);
   });
 
-  it("returns 404 for a missing image", async () => {
-    let repo = fakeRepository({ images: new Map() });
-    let router = routerWith(repo);
+  it("returns an uncacheable 404 for missing, unsafe, or non-numeric image requests", async () => {
+    let router = routerWith(
+      fakeRepository({
+        images: new Map([
+          [
+            "1/icon.svg",
+            {
+              filename: "icon.svg",
+              contentType: "image/svg+xml",
+              bytes: new Uint8Array([1]),
+            },
+          ],
+        ]),
+      }),
+    );
 
-    let response = await router.fetch(
+    for (let url of [
       new URL(
         routes.newsletter.image.href({ number: 1, filename: "missing.png" }),
         "http://localhost:3000",
       ),
-    );
-
-    expect(response.status).toBe(404);
-  });
-
-  it("returns 404 for an unsafe image extension (svg)", async () => {
-    let repo = fakeRepository({
-      images: new Map([
-        [
-          "1/icon.svg",
-          {
-            filename: "icon.svg",
-            contentType: "image/svg+xml",
-            bytes: new Uint8Array([1]),
-          },
-        ],
-      ]),
-    });
-    let router = routerWith(repo);
-
-    let response = await router.fetch(
       new URL(
         routes.newsletter.image.href({ number: 1, filename: "icon.svg" }),
         "http://localhost:3000",
       ),
-    );
-
-    expect(response.status).toBe(404);
+      new URL(
+        routes.newsletter.image.href({ number: "abc", filename: "cover.png" }),
+        "http://localhost:3000",
+      ),
+    ]) {
+      let response = await router.fetch(url);
+      expect(response.status).toBe(404);
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    }
   });
 
-  it("returns 404 for a non-numeric issue param", async () => {
-    let repo = fakeRepository({ images: new Map() });
-    let router = routerWith(repo);
-
-    let response = await router.fetch(
-      new URL("http://localhost:3000/newsletter/abc/image/cover.png"),
-    );
-
-    expect(response.status).toBe(404);
-  });
-
-  it("returns 503 when upstream is unavailable", async () => {
+  it("returns an uncacheable 503 when upstream is unavailable", async () => {
     let repo = fakeRepository({ unavailable: true });
     let router = routerWith(repo);
 
@@ -456,5 +432,6 @@ describe("Newsletter image route", () => {
     );
 
     expect(response.status).toBe(503);
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
   });
 });

@@ -6,13 +6,12 @@ import { env } from "../utils/env.ts";
 
 describe("Jam Storefront", () => {
   it("returns stable unavailable states when Storefront is not configured", async (t) => {
-    let previousEnv = { ...env };
-    Reflect.set(env, "PUBLIC_STOREFRONT_API_TOKEN", undefined);
-    t.after(() => {
-      Object.assign(env, previousEnv);
-    });
+    setStorefrontToken(t, undefined);
 
-    await expect(getProduct("tickets")).resolves.toMatchObject({
+    await expect(getProduct("tickets")).resolves.toEqual({
+      id: "unavailable",
+      price: "399.00",
+      productId: "unavailable",
       availableForSale: false,
       unavailableReason: "storefront",
     });
@@ -62,7 +61,8 @@ describe("Jam Storefront", () => {
     await expect(getPhotos("gallery")).resolves.toEqual([]);
   });
 
-  it("never returns an untrusted checkout URL", async (t) => {
+  it("accepts trusted checkout URLs and rejects untrusted ones", async (t) => {
+    let checkoutUrl = "https://jam.remix.run/cart/c/2026";
     mockStorefront(t, async (_input, init) => {
       let body = JSON.parse(String(init?.body));
       if (!body.query.includes("cartCreate")) {
@@ -74,7 +74,7 @@ describe("Jam Storefront", () => {
           cartCreate: {
             cart: {
               id: "gid://shopify/Cart/2026",
-              checkoutUrl: "https://attacker.example/checkout",
+              checkoutUrl,
               discountCodes: [],
             },
             userErrors: [],
@@ -86,16 +86,38 @@ describe("Jam Storefront", () => {
 
     await expect(
       createCart({ productId: "variant", quantity: 1 }),
+    ).resolves.toEqual({
+      id: "gid://shopify/Cart/2026",
+      checkoutUrl: "https://jam.remix.run/cart/c/2026",
+      discountCode: undefined,
+    });
+
+    checkoutUrl = "https://attacker.example/checkout";
+    await expect(
+      createCart({ productId: "variant", quantity: 1 }),
     ).resolves.toEqual({ error: "Failed to create cart" });
   });
 });
 
-function mockStorefront(t: TestContext, fetchImpl: typeof fetch) {
-  let previousEnv = { ...env };
-  Reflect.set(env, "PUBLIC_STOREFRONT_API_TOKEN", ["test", "token"].join("-"));
-  t.mock.method(globalThis, "fetch", fetchImpl);
+function setStorefrontToken(t: TestContext, token: string | undefined) {
+  let hasOwn = Object.hasOwn(env, "PUBLIC_STOREFRONT_API_TOKEN");
+  let previous = env.PUBLIC_STOREFRONT_API_TOKEN;
+  if (token === undefined) {
+    delete env.PUBLIC_STOREFRONT_API_TOKEN;
+  } else {
+    env.PUBLIC_STOREFRONT_API_TOKEN = token;
+  }
 
   t.after(() => {
-    Object.assign(env, previousEnv);
+    if (hasOwn) {
+      env.PUBLIC_STOREFRONT_API_TOKEN = previous;
+    } else {
+      delete env.PUBLIC_STOREFRONT_API_TOKEN;
+    }
   });
+}
+
+function mockStorefront(t: TestContext, fetchImpl: typeof fetch) {
+  setStorefrontToken(t, ["test", "token"].join("-"));
+  t.mock.method(globalThis, "fetch", fetchImpl);
 }

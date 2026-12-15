@@ -8,8 +8,8 @@ import jam2025TicketController from "./controller.tsx";
 import { parseTicketPurchaseSubmission } from "./page.tsx";
 
 describe("Jam 2025 ticket submission", () => {
-  it("rejects missing, blank, and partially numeric quantities", () => {
-    for (let quantity of [null, "", "  ", "2abc"]) {
+  it("rejects missing, blank, non-integer, and out-of-range quantities", () => {
+    for (let quantity of [null, "", "  ", "0", "1.5", "11", "2abc"]) {
       let formData = new FormData();
       formData.set("productId", "ticket-id");
       if (quantity !== null) formData.set("quantity", quantity);
@@ -21,8 +21,8 @@ describe("Jam 2025 ticket submission", () => {
     }
   });
 
-  it("rejects a mismatched product without contacting a real Storefront", async (t) => {
-    mockStorefront(t);
+  it("rejects a mismatched product without creating a checkout cart", async (t) => {
+    let { cartCreateCalls } = mockStorefront(t);
     let response = await submitTicket({
       productId: "not-the-ticket",
       quantity: "1",
@@ -31,10 +31,11 @@ describe("Jam 2025 ticket submission", () => {
     expect(response.status).toBe(400);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(await response.text()).toContain("Invalid ticket selection");
+    expect(cartCreateCalls).toEqual([]);
   });
 
   it("redirects a valid purchase to the trusted checkout", async (t) => {
-    mockStorefront(t);
+    let { cartCreateCalls } = mockStorefront(t);
     let response = await submitTicket({
       productId: "gid://shopify/ProductVariant/2025",
       quantity: "2",
@@ -44,6 +45,13 @@ describe("Jam 2025 ticket submission", () => {
     expect(response.headers.get("Location")).toBe(
       "https://jam.remix.run/checkouts/2025",
     );
+    expect(cartCreateCalls).toEqual([
+      {
+        lines: [
+          { merchandiseId: "gid://shopify/ProductVariant/2025", quantity: 2 },
+        ],
+      },
+    ]);
   });
 });
 
@@ -68,11 +76,14 @@ async function submitTicket(fields: { productId: string; quantity: string }) {
 }
 
 function mockStorefront(t: TestContext) {
-  let previousEnv = { ...env };
-  Reflect.set(env, "PUBLIC_STOREFRONT_API_TOKEN", ["test", "token"].join("-"));
+  let originalToken = env.PUBLIC_STOREFRONT_API_TOKEN;
+  let cartCreateCalls: Array<Record<string, unknown>> = [];
+
+  env.PUBLIC_STOREFRONT_API_TOKEN = "test-storefront-token";
   let storefrontFetch: typeof fetch = async (_input, init) => {
     let body = JSON.parse(String(init?.body ?? "{}"));
     if (body.query.includes("cartCreate")) {
+      cartCreateCalls.push(body.variables?.cartInput);
       return Response.json({
         data: {
           cartCreate: {
@@ -110,6 +121,8 @@ function mockStorefront(t: TestContext) {
   t.mock.method(globalThis, "fetch", storefrontFetch);
 
   t.after(() => {
-    Object.assign(env, previousEnv);
+    env.PUBLIC_STOREFRONT_API_TOKEN = originalToken;
   });
+
+  return { cartCreateCalls };
 }

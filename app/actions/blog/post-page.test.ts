@@ -12,11 +12,16 @@ import {
   expectPrefetchableDocument,
 } from "../../../test/setup.ts";
 
+function createRouter() {
+  let router = createRouteTestRouter();
+  router.map(routes.blog, blogController);
+  return router;
+}
+
 describe("Blog post route", () => {
   it("renders a post for a valid slug", async () => {
     let post = await getBlogPost("remix-v2");
-    let router = createRouteTestRouter();
-    router.map(routes.blog, blogController);
+    let router = createRouter();
 
     let response = await router.fetch(
       new URL(
@@ -26,7 +31,9 @@ describe("Blog post route", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toContain("text/html");
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/html; charset=UTF-8",
+    );
     expectPrefetchableDocument(response);
     let html = await response.text();
     expect(html).toContain(`<title>${post.title} | Remix</title>`);
@@ -55,8 +62,7 @@ describe("Blog post route", () => {
   });
 
   it("returns 404 for a non-existent slug", async () => {
-    let router = createRouteTestRouter();
-    router.map(routes.blog, blogController);
+    let router = createRouter();
 
     let response = await router.fetch(
       new URL(

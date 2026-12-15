@@ -15,6 +15,12 @@ describe("Remix history route", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toContain("text/html");
+    expect(response.headers.get("Content-Type")?.toLowerCase()).toBe(
+      "text/html; charset=utf-8",
+    );
+    let html = await response.text();
+    expect(html).toMatch(/^<!DOCTYPE html>/i);
+    expect(html).toContain("<title>The History of Remix</title>");
+    expect(html).toMatch(/<main[ >]/);
   });
 });

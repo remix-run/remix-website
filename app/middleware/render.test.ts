@@ -32,7 +32,9 @@ describe("render middleware", () => {
     let response = await router.fetch("http://localhost/");
 
     expect(response.status).toBe(201);
-    expect(response.headers.get("Content-Type")).toContain("text/html");
+    expect(response.headers.get("Content-Type")?.toLowerCase()).toBe(
+      "text/html; charset=utf-8",
+    );
     expect(response.headers.get("X-Test")).toBe("render");
     expect(await response.text()).toMatch(/^<!DOCTYPE html><h1>Hello<\/h1>/);
   });
@@ -145,11 +147,12 @@ describe("render middleware", () => {
 
     expect(html).not.toContain("<script>alert");
     expect(html).toContain(
-      "&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt; &amp; failed",
+      "<pre>Frame error: 500 &lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt; &amp; failed</pre>",
     );
   });
 
-  it("fails the document render when a frame redirects in a loop", async () => {
+  it("fails the document render when a frame redirects in a loop", async (t) => {
+    let errorSpy = t.mock.method(console, "error", () => {});
     let router = createTestRouter();
 
     router.get("/", (context) =>
@@ -163,6 +166,11 @@ describe("render middleware", () => {
     let response = await router.fetch("http://localhost/");
 
     await expect(response.text()).rejects.toThrow(
+      "Too many frame redirects while resolving http://localhost/loop",
+    );
+    expect(errorSpy.mock.calls.length).toBe(1);
+    expect(errorSpy.mock.calls[0]!.arguments[0]).toBeInstanceOf(Error);
+    expect((errorSpy.mock.calls[0]!.arguments[0] as Error).message).toBe(
       "Too many frame redirects while resolving http://localhost/loop",
     );
   });

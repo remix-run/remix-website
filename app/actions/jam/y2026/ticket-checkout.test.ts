@@ -1,6 +1,7 @@
-import { describe, it } from "remix/test";
+import { describe, it, type TestContext } from "remix/test";
 import { expect } from "remix/assert";
 
+import { env } from "../../../utils/env.ts";
 import { remixJam2026Ticket } from "./public/ticket-data.ts";
 import {
   createTicketCheckout,
@@ -9,7 +10,7 @@ import {
 } from "./ticket-checkout.ts";
 
 describe("Jam 2026 ticket checkout", () => {
-  it("rejects missing, malformed, and out-of-range quantities", async () => {
+  it("rejects missing, malformed, out-of-range, and mismatched ticket inputs", async () => {
     for (let [quantity, error] of [
       [null, "Invalid ticket request"],
       ["", "Invalid ticket request"],
@@ -26,9 +27,19 @@ describe("Jam 2026 ticket checkout", () => {
 
       expect(result).toMatchObject({ status: 400, ticketCheckout: { error } });
     }
+
+    let mismatched = await submitTicketCheckout({
+      formData: ticketFormData({ productId: "not-the-ticket" }),
+      product: availableProduct(),
+    });
+    expect(mismatched).toMatchObject({
+      status: 400,
+      ticketCheckout: { error: "Invalid ticket selection" },
+    });
   });
 
-  it("enforces Storefront quantity minimum, increment, and maximum", async () => {
+  it("enforces Storefront quantity minimum, increment, and maximum", async (t) => {
+    mockCheckoutStorefront(t);
     let product = availableProduct({
       quantityRule: { minimum: 2, maximum: 6, increment: 2 },
     });
@@ -43,6 +54,14 @@ describe("Jam 2026 ticket checkout", () => {
         ticketCheckout: { error: "Invalid quantity" },
       });
     }
+
+    let accepted = await submitTicketCheckout({
+      formData: ticketFormData({ quantity: "4" }),
+      product,
+    });
+    expect(accepted).toEqual({
+      checkoutUrl: "https://jam.remix.run/checkouts/2026",
+    });
   });
 
   it("renders actionable unavailable and sold-out states", async () => {
@@ -80,7 +99,7 @@ describe("Jam 2026 ticket checkout", () => {
     }
   });
 
-  it("clamps rendered quantity controls to the Storefront maximum", () => {
+  it("clamps rendered quantity controls and omits productId when unavailable", () => {
     expect(
       createTicketCheckout({
         initialQuantity: 9,
@@ -88,14 +107,41 @@ describe("Jam 2026 ticket checkout", () => {
           quantityRule: { minimum: 1, maximum: 4, increment: 1 },
         }),
       }),
-    ).toMatchObject({ initialQuantity: 4, maxQuantity: 4 });
+    ).toEqual({
+      availableForSale: true,
+      discountCode: undefined,
+      error: undefined,
+      initialQuantity: 4,
+      maxQuantity: 4,
+      productId: "gid://shopify/ProductVariant/2026",
+    });
+
+    expect(
+      createTicketCheckout({
+        initialQuantity: 0,
+        product: availableProduct({
+          availableForSale: false,
+          unavailableReason: "storefront",
+        }),
+      }),
+    ).toEqual({
+      availableForSale: false,
+      discountCode: undefined,
+      error: undefined,
+      initialQuantity: 1,
+      maxQuantity: 10,
+      productId: undefined,
+    });
   });
 });
 
-function ticketFormData({ quantity = "2" }: { quantity?: string | null } = {}) {
+function ticketFormData({
+  productId = "gid://shopify/ProductVariant/2026",
+  quantity = "2",
+}: { productId?: string; quantity?: string | null } = {}) {
   let formData = new FormData();
   formData.set("ticketType", remixJam2026Ticket.type);
-  formData.set("productId", "gid://shopify/ProductVariant/2026");
+  formData.set("productId", productId);
   if (quantity !== null) formData.set("quantity", quantity);
   return formData;
 }
@@ -112,4 +158,27 @@ function availableProduct(
     unavailableReason: undefined,
     ...overrides,
   };
+}
+
+function mockCheckoutStorefront(t: TestContext) {
+  let originalToken = env.PUBLIC_STOREFRONT_API_TOKEN;
+  env.PUBLIC_STOREFRONT_API_TOKEN = "test-storefront-token";
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      data: {
+        cartCreate: {
+          cart: {
+            id: "gid://shopify/Cart/2026",
+            checkoutUrl: "https://jam.remix.run/checkouts/2026",
+            discountCodes: [],
+          },
+          userErrors: [],
+          warnings: [],
+        },
+      },
+    }),
+  );
+  t.after(() => {
+    env.PUBLIC_STOREFRONT_API_TOKEN = originalToken;
+  });
 }

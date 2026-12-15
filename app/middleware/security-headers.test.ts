@@ -26,6 +26,12 @@ describe("securityHeaders", () => {
     let response = await router.fetch("http://localhost/");
 
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(response.headers.get("Referrer-Policy")).toBe(
+      "strict-origin-when-cross-origin",
+    );
+    expect(response.headers.get("Permissions-Policy")).toBe(
+      "camera=(), geolocation=(), microphone=()",
+    );
     expect(response.headers.has("Strict-Transport-Security")).toBe(false);
   });
 });

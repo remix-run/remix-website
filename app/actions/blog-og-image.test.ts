@@ -5,37 +5,33 @@ import { createRouteTestRouter } from "../../test/setup.ts";
 import { parseOgImageQuery } from "./blog-og-image.tsx";
 import rootController from "./controller.tsx";
 
-describe("Blog OG image route", () => {
-  it("returns 400 when required params are missing", async () => {
-    let router = createRouteTestRouter();
-    router.map(routes, rootController);
+function createRouter() {
+  let router = createRouteTestRouter();
+  router.map(routes, rootController);
+  return router;
+}
 
-    let response = await router.fetch(
+describe("Blog OG image route", () => {
+  it("rejects missing or mismatched query params with 400", async () => {
+    let router = createRouter();
+
+    let missing = await router.fetch(
       new URL(
         routes.blogOgImage.href({ slug: "remix-v2" }),
         "http://localhost:3000",
       ),
     );
-    let body = await response.json();
+    expect(missing.status).toBe(400);
+    expect(await missing.json()).toEqual({ error: "Missing required params" });
 
-    expect(response.status).toBe(400);
-    expect(body).toEqual({ error: "Missing required params" });
-  });
-
-  it("returns 400 when author params are mismatched", async () => {
-    let router = createRouteTestRouter();
-    router.map(routes, rootController);
-
-    let response = await router.fetch(
+    let mismatched = await router.fetch(
       new URL(
         `${routes.blogOgImage.href({ slug: "remix-v2" })}?title=Title&date=Date&authorName=Ada&authorName=Grace&authorTitle=Engineer`,
         "http://localhost:3000",
       ),
     );
-    let body = await response.json();
-
-    expect(response.status).toBe(400);
-    expect(body).toEqual({
+    expect(mismatched.status).toBe(400);
+    expect(await mismatched.json()).toEqual({
       error: "Number of authorNames must match number of authorTitles",
     });
   });
@@ -48,8 +44,7 @@ describe("Blog OG image route", () => {
       );
       return new Response(png, { headers: { "Content-Type": "image/png" } });
     });
-    let router = createRouteTestRouter();
-    router.map(routes, rootController);
+    let router = createRouter();
 
     let response = await router.fetch(
       new URL(
@@ -79,13 +74,17 @@ describe("Blog OG image route", () => {
     expect(result.success).toBe(true);
     if (!result.success) return;
 
-    expect(result.value.title).toBe("Hello");
-    expect(result.value.displayDate).toBe("April 11, 2026");
-    expect(result.value.authors).toHaveLength(1);
-    expect(result.value.authors[0]).toEqual({
-      name: "Ada Lovelace",
-      title: "Engineer",
-      imgSrc: "http://localhost:3000/authors/profile-ada-lovelace.png",
+    expect(result.value).toEqual({
+      title: "Hello",
+      displayDate: "April 11, 2026",
+      ogImage: undefined,
+      authors: [
+        {
+          name: "Ada Lovelace",
+          title: "Engineer",
+          imgSrc: "http://localhost:3000/authors/profile-ada-lovelace.png",
+        },
+      ],
     });
   });
 });

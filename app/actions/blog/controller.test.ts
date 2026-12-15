@@ -4,17 +4,24 @@ import blogController from "./controller.tsx";
 import { routes } from "../../routes.ts";
 import { createRouteTestRouter } from "../../../test/setup.ts";
 
+function createRouter() {
+  let router = createRouteTestRouter();
+  router.map(routes.blog, blogController);
+  return router;
+}
+
 describe("Blog route", () => {
   it("renders the blog index document", async () => {
-    let router = createRouteTestRouter();
-    router.map(routes.blog, blogController);
+    let router = createRouter();
 
     let response = await router.fetch(
       new URL(routes.blog.index.href(), "http://localhost:3000"),
     );
 
     expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toContain("text/html");
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/html; charset=UTF-8",
+    );
     let html = await response.text();
 
     expect(html).toContain("<title>Remix Blog</title>");
@@ -33,8 +40,7 @@ describe("Blog route", () => {
   });
 
   it("prefetches only links to briefly browser-cacheable pages", async () => {
-    let router = createRouteTestRouter();
-    router.map(routes.blog, blogController);
+    let router = createRouter();
 
     let response = await router.fetch(
       new URL(routes.blog.index.href(), "http://localhost:3000"),
@@ -58,8 +64,7 @@ describe("Blog route", () => {
   });
 
   it("prioritizes a responsive hero while deferring other post images", async () => {
-    let router = createRouteTestRouter();
-    router.map(routes.blog, blogController);
+    let router = createRouter();
 
     let response = await router.fetch(
       new URL(routes.blog.index.href(), "http://localhost:3000"),
@@ -93,7 +98,7 @@ describe("Blog route", () => {
       html.indexOf('rel="stylesheet"'),
     );
 
-    expect(articleImages.length > 1).toBe(true);
+    expect(articleImages.length).toBeGreaterThan(1);
     for (let image of articleImages.slice(1)) {
       expect(image).toContain('loading="lazy"');
       expect(image).toContain('decoding="async"');

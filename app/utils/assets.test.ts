@@ -1,56 +1,58 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { afterAll, describe, it } from "remix/test";
+import { afterAll, beforeAll, describe, it } from "remix/test";
 import { expect } from "remix/assert";
 
 import { assets, getWebpHref } from "./assets.ts";
-
-let originalNodeEnv = process.env.NODE_ENV;
-let productionAssets: typeof import("./assets.ts");
-
-try {
-  process.env.NODE_ENV = "production";
-  productionAssets = (await import(
-    new URL("./assets.ts?environment=production", import.meta.url).href
-  )) as typeof import("./assets.ts");
-} finally {
-  restoreEnv("NODE_ENV", originalNodeEnv);
-}
-
-afterAll(() => productionAssets.assets.close());
 
 let rootDir = path.resolve(import.meta.dirname, "../..");
 let appDir = path.join(rootDir, "app");
 
 describe("browser asset boundary", () => {
+  let productionAssets: typeof import("./assets.ts");
+
+  beforeAll(async () => {
+    let originalNodeEnv = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = "production";
+      productionAssets = (await import(
+        new URL("./assets.ts?environment=production", import.meta.url).href
+      )) as typeof import("./assets.ts");
+    } finally {
+      restoreEnv("NODE_ENV", originalNodeEnv);
+    }
+  });
+
+  afterAll(() => productionAssets?.assets.close());
+
   it("production-compiles every browser-owned module and the shared route contract", async () => {
     let modules = [
       path.join(appDir, "routes.ts"),
       ...(await listPublicModules(appDir)),
     ];
-    let failures: string[] = [];
+    expect(modules.length).toBeGreaterThan(1);
 
-    for (let modulePath of modules) {
-      try {
-        let href = modulePath.endsWith(".css")
-          ? await productionAssets.assets.getHref(modulePath)
-          : (await productionAssets.assets.getScriptEntry(modulePath)).href;
-        let response = await productionAssets.assets.fetch(
-          new Request(new URL(href, "http://localhost")),
-        );
-        if (!response?.ok) {
-          throw new Error(
-            `request returned ${response?.status ?? "no response"}`,
+    let results = await Promise.all(
+      modules.map(async (modulePath) => {
+        try {
+          let href = modulePath.endsWith(".css")
+            ? await productionAssets.assets.getHref(modulePath)
+            : (await productionAssets.assets.getScriptEntry(modulePath)).href;
+          let response = await productionAssets.assets.fetch(
+            new Request(new URL(href, "http://localhost")),
           );
+          if (!response?.ok) {
+            return `${path.relative(rootDir, modulePath)}: request returned ${response?.status ?? "no response"}`;
+          }
+          await response.body?.cancel();
+          return null;
+        } catch (error) {
+          return `${path.relative(rootDir, modulePath)}: ${error instanceof Error ? error.message : String(error)}`;
         }
-      } catch (error) {
-        failures.push(
-          `${path.relative(rootDir, modulePath)}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
-    }
+      }),
+    );
 
-    expect(failures).toEqual([]);
+    expect(results.filter((failure) => failure !== null)).toEqual([]);
   });
 
   it("serves constrained WebP transforms for blog and author images", async () => {
@@ -65,6 +67,7 @@ describe("browser asset boundary", () => {
 
       expect(response?.status).toBe(200);
       expect(response?.headers.get("Content-Type")).toBe("image/webp");
+      await response?.body?.cancel();
     }
 
     let invalidResponse = await assets.fetch(
@@ -76,6 +79,7 @@ describe("browser asset boundary", () => {
       ),
     );
     expect(invalidResponse?.status).toBe(400);
+    await invalidResponse?.body?.cancel();
     expect(() =>
       getWebpHref("public/blog-images/social-background.png", 999),
     ).toThrow("Unsupported responsive image width: 999");
@@ -93,6 +97,7 @@ describe("browser asset boundary", () => {
 
     expect(response?.status).toBe(200);
     expect(response?.headers.get("Content-Type")).toBe("font/woff2");
+    await response?.body?.cancel();
   });
 
   it("does not expose server or test source", async () => {

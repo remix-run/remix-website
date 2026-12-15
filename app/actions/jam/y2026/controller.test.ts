@@ -3,6 +3,7 @@ import { expect } from "remix/assert";
 
 import { DOCUMENT_REDIRECT_HEADER } from "../../public/document-redirect.ts";
 import { routes } from "../../../routes.ts";
+import { CACHE } from "../../../utils/cache-control.ts";
 import { env } from "../../../utils/env.ts";
 import { createRouteTestRouter } from "../../../../test/setup.ts";
 import jam2026Controller from "./controller.tsx";
@@ -10,10 +11,7 @@ import jam2026TicketController from "./ticket/controller.tsx";
 import jam2026PhotosController from "./photos/controller.tsx";
 import { remixJam2026Ticket } from "./public/ticket-data.ts";
 import { jam2026ModalConfig } from "./public/modal-contract.ts";
-import {
-  getJam2026ThemePreference,
-  serializeJam2026ThemePreference,
-} from "./theme-preference.ts";
+import { getJam2026ThemePreference } from "./theme-preference.ts";
 import {
   getJam2026DiscountCode,
   serializeJam2026DiscountCode,
@@ -26,7 +24,9 @@ describe("Remix Jam 2026 routes", () => {
       appUrl(routes.jam.y2026.index),
     );
     expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toContain("text/html");
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/html; charset=UTF-8",
+    );
     expect(response.headers.get("Vary")).toContain("x-remix-target");
     expect(response.headers.get("Vary")).toContain("x-remix-ssr-frame");
     let html = await response.text();
@@ -137,47 +137,47 @@ describe("Remix Jam 2026 routes", () => {
     );
     expect(response.status).toBe(200);
     let html = await response.text();
+    expect(html).not.toContain("<html");
     expect(html).not.toContain('role="dialog"');
     expect(html).not.toContain('aria-label="Page navigation"');
   });
 
-  it("renders the saved theme on the first document paint", async () => {
-    let cookie = await serializeJam2026ThemePreference("dark");
-    let response = await createJam2026TestRouter().fetch(
-      new Request(appUrl(routes.jam.y2026.index), {
-        headers: { cookie: cookie.split(";")[0] },
-      }),
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("Vary")).toContain("Cookie");
-    let html = await response.text();
-    expect(html).toContain('data-theme="dark"');
-    expect(html).toContain('style="color-scheme: dark;"');
-  });
-
-  it("sets the theme preference through the server action", async () => {
+  it("saves the theme preference through the server action and paints it on the next document request", async () => {
+    let router = createJam2026TestRouter();
     let formData = new FormData();
     formData.set("theme", "dark");
-    let response = await createJam2026TestRouter().fetch(
+    let actionResponse = await router.fetch(
       new Request(appUrl(routes.jam.y2026.theme), {
         body: formData,
         method: "POST",
         redirect: "manual",
       }),
     );
-    expect(response.status).toBe(303);
-    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(response.headers.get("Location")).toBe(
+    expect(actionResponse.status).toBe(303);
+    expect(actionResponse.headers.get("Cache-Control")).toBe(
+      "private, no-store",
+    );
+    expect(actionResponse.headers.get("Location")).toBe(
       routes.jam.y2026.index.href(),
     );
-    let setCookie = response.headers.get("Set-Cookie");
+    let setCookie = actionResponse.headers.get("Set-Cookie");
     expect(setCookie).not.toBe(null);
     expect(setCookie).toContain("HttpOnly");
     expect(setCookie).toContain("Path=/jam/2026");
     expect(setCookie).toContain("SameSite=Lax");
-    expect(await getJam2026ThemePreference(setCookie!.split(";")[0])).toBe(
-      "dark",
+    let cookiePair = setCookie!.split(";")[0];
+    expect(await getJam2026ThemePreference(cookiePair)).toBe("dark");
+
+    let pageResponse = await router.fetch(
+      new Request(appUrl(routes.jam.y2026.index), {
+        headers: { cookie: cookiePair },
+      }),
     );
+    expect(pageResponse.status).toBe(200);
+    expect(pageResponse.headers.get("Vary")).toContain("Cookie");
+    let html = await pageResponse.text();
+    expect(html).toContain('data-theme="dark"');
+    expect(html).toContain('style="color-scheme: dark;"');
   });
 
   it("rejects invalid theme preference submissions", async () => {
@@ -190,6 +190,10 @@ describe("Remix Jam 2026 routes", () => {
       }),
     );
     expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      ok: false,
+      error: "Invalid theme preference",
+    });
   });
 
   it("rejects invalid ticket submissions with no-store modal errors", async () => {
@@ -211,19 +215,7 @@ describe("Remix Jam 2026 routes", () => {
   });
 
   it("blocks stale and enhanced checkout submissions without contacting Shopify, even with a discount", async (t) => {
-    let requests: string[] = [];
-    t.mock.method(
-      globalThis,
-      "fetch",
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        // The page's photo gallery may read its metaobject; checkout may not.
-        if (String(init?.body).includes('"remix-jam-2026"')) {
-          return Response.json({ data: { metaobject: null } });
-        }
-        requests.push(String(input));
-        throw new Error("Closed ticket sales must not contact Shopify");
-      },
-    );
+    let requests = mockShopifyWithoutCheckout(t);
     let cookie = await serializeJam2026DiscountCode("PARTNER-2026");
     for (let enhanced of [false, true]) {
       let formData = new FormData();
@@ -257,7 +249,8 @@ describe("Remix Jam 2026 routes", () => {
     expect(requests).toEqual([]);
   });
 
-  it("preserves discount cookies without validating carts or offering discounted checkout", async () => {
+  it("preserves discount cookies without validating carts or offering discounted checkout", async (t) => {
+    let requests = mockShopifyWithoutCheckout(t);
     let response = await createJam2026TestRouter().fetch(
       appUrl(routes.jam.y2026.ticket.index, "?discount=partner-2026"),
     );
@@ -273,6 +266,7 @@ describe("Remix Jam 2026 routes", () => {
     let html = await response.text();
     expect(html).not.toContain("will be applied at checkout");
     expect(html).toMatch(/<button[^>]*disabled[^>]*type="submit"/);
+    expect(requests).toEqual([]);
   });
 });
 
@@ -313,11 +307,17 @@ describe("Remix Jam 2026 photo routes", () => {
     expect(getLinkHref(html, "Download DSC02.jpg")).toBe(
       routes.jam.y2026.photos.download.href({ photo: "DSC02" }),
     );
-    // Dealt behind the viewer: no stack to deal, and every card links in.
+    // Dealt behind the viewer: no stack to deal, every card links in, and the
+    // page background is inert before hydration.
     expect(html).not.toContain("data-deal");
     for (let filename of filenames) {
       expect(html).toContain(`aria-label="View ${filename}"`);
     }
+    let background = html.match(
+      new RegExp(`<div[^>]*id="${jam2026ModalConfig.pageBackgroundId}"[^>]*>`),
+    )?.[0];
+    expect(background).toContain("inert");
+    expect(background).toContain('aria-hidden="true"');
   });
 
   it("asks Shopify for the photos once, not on every viewer step", async (t) => {
@@ -332,20 +332,6 @@ describe("Remix Jam 2026 photo routes", () => {
     }
 
     expect(storefront.mock.callCount()).toBe(1);
-  });
-
-  it("makes the page behind a photo link inert before anything hydrates", async (t) => {
-    mockStorefrontPhotos(t, filenames);
-
-    let html = await (
-      await createJam2026TestRouter().fetch(photoUrl("DSC02"))
-    ).text();
-    let background = html.match(
-      new RegExp(`<div[^>]*id="${jam2026ModalConfig.pageBackgroundId}"[^>]*>`),
-    )?.[0];
-
-    expect(background).toContain("inert");
-    expect(background).toContain('aria-hidden="true"');
   });
 
   it("names photos with header- and URL-safe filenames", async (t) => {
@@ -410,20 +396,15 @@ describe("Remix Jam 2026 photo routes", () => {
     mockStorefrontPhotos(t, filenames);
     let frameHeaders = { "x-remix-target": jam2026ModalConfig.frameName };
 
-    let photoFrame = await (
-      await createJam2026TestRouter().fetch(photoUrl("DSC03", frameHeaders))
-    ).text();
-    let closedFrame = await (
-      await createJam2026TestRouter().fetch(
-        new Request(appUrl(routes.jam.y2026.index), { headers: frameHeaders }),
-      )
-    ).text();
+    let response = await createJam2026TestRouter().fetch(
+      photoUrl("DSC03", frameHeaders),
+    );
+    expect(response.status).toBe(200);
+    let photoFrame = await response.text();
 
     expect(photoFrame).not.toContain("<html");
     expect(photoFrame).toContain('aria-labelledby="photo-viewer-title"');
     expect(photoFrame).toContain("3 / 3");
-    expect(closedFrame).not.toContain("<html");
-    expect(closedFrame).not.toContain('role="dialog"');
   });
 
   it("renders the page without the viewer for unknown or invalid photos", async (t) => {
@@ -442,6 +423,7 @@ describe("Remix Jam 2026 photo routes", () => {
     expect(invalid.status).toBe(400);
     expect(await invalid.text()).not.toContain('role="dialog"');
     expect(unsafe.status).toBe(400);
+    expect(await unsafe.text()).not.toContain('role="dialog"');
   });
 
   it("downloads the original photo as an attachment", async (t) => {
@@ -454,8 +436,12 @@ describe("Remix Jam 2026 photo routes", () => {
 
     let response = await createJam2026TestRouter().fetch(downloadUrl("DSC02"));
     let missing = await createJam2026TestRouter().fetch(downloadUrl("DSC99"));
+    let invalid = await createJam2026TestRouter().fetch(
+      downloadUrl("x".repeat(201)),
+    );
 
     expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe(CACHE.RESOURCE);
     expect(response.headers.get("Content-Disposition")).toBe(
       'attachment; filename="DSC02.jpg"',
     );
@@ -464,6 +450,7 @@ describe("Remix Jam 2026 photo routes", () => {
       "image bytes for https://cdn.shopify.com/files/DSC02.jpg",
     );
     expect(missing.status).toBe(404);
+    expect(invalid.status).toBe(400);
   });
 });
 
@@ -552,4 +539,34 @@ function mockStorefrontPhotos(t: TestContext, filenames: string[]) {
     clearJam2026PhotosCache();
   });
   return storefront;
+}
+
+/**
+ * Enables the Storefront client so any accidental product or cart request hits
+ * `fetch` and fails, while allowing the page's own photo metaobject query.
+ */
+function mockShopifyWithoutCheckout(t: TestContext) {
+  let originalToken = env.PUBLIC_STOREFRONT_API_TOKEN;
+  let requests: string[] = [];
+  env.PUBLIC_STOREFRONT_API_TOKEN = "test-storefront-token";
+  clearJam2026PhotosCache();
+
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      // The page's photo gallery may read its metaobject; checkout may not.
+      if (String(init?.body).includes('"remix-jam-2026"')) {
+        return Response.json({ data: { metaobject: null } });
+      }
+      requests.push(String(input));
+      throw new Error("Closed ticket sales must not contact Shopify");
+    },
+  );
+
+  t.after(() => {
+    env.PUBLIC_STOREFRONT_API_TOKEN = originalToken;
+    clearJam2026PhotosCache();
+  });
+  return requests;
 }

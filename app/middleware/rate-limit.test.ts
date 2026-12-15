@@ -6,8 +6,9 @@ import { rateLimit } from "./rate-limit.ts";
 
 describe("rateLimit", () => {
   it("blocks a client after its quota and reports the deterministic reset", async (t) => {
-    let now = new Date("2026-01-01T00:00:00.000Z").getTime();
-    t.mock.method(Date, "now", () => now);
+    let timers = t.useFakeTimers({
+      now: new Date("2026-01-01T00:00:00.000Z"),
+    });
     let router = createRateLimitedRouter({ max: 2, windowMs: 60_000 });
 
     expect((await request(router, "10.0.0.1")).status).toBe(200);
@@ -16,10 +17,14 @@ describe("rateLimit", () => {
     let blocked = await request(router, "10.0.0.1");
     expect(blocked.status).toBe(429);
     expect(await blocked.text()).toBe("Too Many Requests");
+    expect(blocked.headers.get("Content-Type")).toBe(
+      "text/plain; charset=utf-8",
+    );
     expect(blocked.headers.get("Retry-After")).toBe("60");
     expect(blocked.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(blocked.headers.get("X-Remix-Response")).toBe("yes");
 
-    now += 1_000;
+    timers.advance(1_000);
     expect((await request(router, "10.0.0.1")).headers.get("Retry-After")).toBe(
       "59",
     );
@@ -62,14 +67,13 @@ describe("rateLimit", () => {
   });
 
   it("opens a fresh quota window after the reset time", async (t) => {
-    let now = 1_000;
-    t.mock.method(Date, "now", () => now);
+    let timers = t.useFakeTimers({ now: 1_000 });
     let router = createRateLimitedRouter({ max: 1, windowMs: 1_000 });
 
     expect((await request(router, "10.0.0.5")).status).toBe(200);
     expect((await request(router, "10.0.0.5")).status).toBe(429);
 
-    now += 1_001;
+    timers.advance(1_001);
     expect((await request(router, "10.0.0.5")).status).toBe(200);
   });
 
@@ -102,8 +106,12 @@ describe("rateLimit", () => {
   });
 
   it("rejects unusable limits", () => {
-    expect(() => rateLimit({ max: 0 })).toThrow();
-    expect(() => rateLimit({ windowMs: 0 })).toThrow();
+    expect(() => rateLimit({ max: 0 })).toThrow(
+      "rateLimit options `windowMs` and `max` must be > 0",
+    );
+    expect(() => rateLimit({ windowMs: 0 })).toThrow(
+      "rateLimit options `windowMs` and `max` must be > 0",
+    );
   });
 });
 

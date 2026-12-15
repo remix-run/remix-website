@@ -1,20 +1,23 @@
-import { afterEach, describe, it } from "remix/test";
+import { describe, it, type TestContext } from "remix/test";
 import { expect } from "remix/assert";
 import { initFathomAnalytics } from "./fathom.ts";
 
-let originalWindow = globalThis.window;
 type FathomLoad = NonNullable<
   NonNullable<Parameters<typeof initFathomAnalytics>[0]>["loadImpl"]
 >;
 
-afterEach(() => {
-  globalThis.window = originalWindow;
-});
+function setWindow(t: TestContext, value: unknown) {
+  let originalWindow = globalThis.window;
+  t.after(() => {
+    globalThis.window = originalWindow;
+  });
+  globalThis.window = value as Window & typeof globalThis;
+}
 
 describe("initFathomAnalytics", () => {
   it("does not load during server rendering", (t) => {
     let loadImpl = t.mock.fn<FathomLoad>();
-    globalThis.window = undefined as never;
+    setWindow(t, undefined);
 
     initFathomAnalytics({ isDevelopment: false, loadImpl });
 
@@ -23,7 +26,7 @@ describe("initFathomAnalytics", () => {
 
   it("does not load Fathom in development", (t) => {
     let loadImpl = t.mock.fn<FathomLoad>();
-    globalThis.window = {} as Window & typeof globalThis;
+    setWindow(t, {});
 
     initFathomAnalytics({ isDevelopment: true, loadImpl });
 
@@ -32,7 +35,7 @@ describe("initFathomAnalytics", () => {
 
   it("loads Fathom once outside development", (t) => {
     let loadImpl = t.mock.fn<FathomLoad>();
-    globalThis.window = {} as Window & typeof globalThis;
+    setWindow(t, {});
 
     initFathomAnalytics({ isDevelopment: false, loadImpl });
     initFathomAnalytics({ isDevelopment: false, loadImpl });

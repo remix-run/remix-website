@@ -12,10 +12,7 @@ let instant = (iso: string) => new Date(iso).getTime();
 
 describe("Remix Jam 2025 routes", () => {
   it("renders the newsletter signup fragment", async () => {
-    let router = createRouteTestRouter();
-    router.map(routes.jam.y2025, jam2025Controller);
-
-    let response = await router.fetch(
+    let response = await createJam2025TestRouter().fetch(
       new URL(
         `${routes.jam.y2025.newsletterSignup.href()}?subscription=success`,
         "http://localhost:3000",
@@ -31,33 +28,35 @@ describe("Remix Jam 2025 routes", () => {
   });
 
   it("renders the index document", async () => {
-    let router = createRouteTestRouter();
-    router.map(routes.jam.y2025, jam2025Controller);
-
-    let response = await router.fetch(
+    let response = await createJam2025TestRouter().fetch(
       new URL(routes.jam.y2025.index.href(), "http://localhost:3000"),
     );
 
     expect(response.status).toBe(200);
-    expect(await response.text()).toContain("<html");
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/html; charset=UTF-8",
+    );
+    let html = await response.text();
+    expect(html).toContain("<title>Remix Jam 2025</title>");
+    expect(html).toContain(
+      'src="https://www.youtube.com/embed/xt_iEOn2a6Y?si=paROll6GT5taxAdl"',
+    );
+    expect(html).toContain('data-rmx-target="newsletter-subscribe"');
   });
 });
 
 describe("Jam 2025 getEventStatus", () => {
-  it("reports 'before' prior to the event start", () => {
+  it("classifies instants across the Oct 10, 2025 EDT event window regardless of timezone offset", () => {
     expect(getEventStatus(instant("2025-10-09T23:59:59-04:00"))).toBe("before");
-  });
-
-  it("reports 'live' at the event start", () => {
     expect(getEventStatus(instant("2025-10-10T00:00:00-04:00"))).toBe("live");
-  });
-
-  it("reports 'after' once the event has ended", () => {
-    expect(getEventStatus(instant("2025-10-10T18:00:00-04:00"))).toBe("after");
-  });
-
-  it("is timezone-independent: a UTC instant mid-event still reports 'live'", () => {
     // 16:00Z on Oct 10 is 12:00 EDT, squarely inside the event window.
     expect(getEventStatus(instant("2025-10-10T16:00:00Z"))).toBe("live");
+    expect(getEventStatus(instant("2025-10-10T18:00:00-04:00"))).toBe("after");
   });
 });
+
+function createJam2025TestRouter() {
+  let router = createRouteTestRouter();
+  router.map(routes.jam.y2025, jam2025Controller);
+  return router;
+}

@@ -178,8 +178,14 @@ describe("Newsletter subscribe route", () => {
   });
 
   it("subscribes a valid email and allowed tag", async (t) => {
-    let fetchSpy = t.mock.method(globalThis, "fetch", () =>
-      Promise.resolve(Response.json({})),
+    let requests: Array<{ url: string; init?: RequestInit }> = [];
+    t.mock.method(
+      globalThis,
+      "fetch",
+      (input: RequestInfo | URL, init?: RequestInit) => {
+        requests.push({ url: String(input), init });
+        return Promise.resolve(Response.json({}));
+      },
     );
 
     let response = await submitNewsletter(
@@ -189,7 +195,19 @@ describe("Newsletter subscribe route", () => {
       }),
     );
 
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(requests).toHaveLength(1);
+    expect(requests[0].url).toBe(
+      "https://api.convertkit.com/v3/forms/1334747/subscribe",
+    );
+    expect(requests[0].init?.method).toBe("POST");
+    expect(new Headers(requests[0].init?.headers).get("Content-Type")).toBe(
+      "application/json; charset=utf-8",
+    );
+    expect(JSON.parse(String(requests[0].init?.body))).toEqual({
+      api_key: env.CONVERTKIT_KEY,
+      email: "hello@example.com",
+      tags: [newsletterTagIds.jam2026Updates],
+    });
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ ok: true, error: null });
   });
@@ -222,22 +240,21 @@ describe("Newsletter subscribe route", () => {
   it("returns a generic 500 when CONVERTKIT_KEY is missing", async (t) => {
     let errorSpy = t.mock.method(console, "error", () => {});
     let originalKey = env.CONVERTKIT_KEY;
+    t.after(() => {
+      env.CONVERTKIT_KEY = originalKey;
+    });
     env.CONVERTKIT_KEY = undefined;
 
-    try {
-      let response = await submitNewsletter(
-        new URLSearchParams({ email: "hello@example.com" }),
-      );
+    let response = await submitNewsletter(
+      new URLSearchParams({ email: "hello@example.com" }),
+    );
 
-      expect(response.status).toBe(500);
-      await expect(response.json()).resolves.toEqual({
-        ok: false,
-        error: "Something went wrong",
-      });
-      expect(errorSpy).toHaveBeenCalledTimes(1);
-    } finally {
-      env.CONVERTKIT_KEY = originalKey;
-    }
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toEqual({
+      ok: false,
+      error: "Something went wrong",
+    });
+    expect(errorSpy).toHaveBeenCalledTimes(1);
   });
 
   it("returns a generic 500 when ConvertKit is unavailable", async (t) => {

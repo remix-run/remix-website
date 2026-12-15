@@ -59,6 +59,7 @@ describe("Untrusted Markdown", () => {
     expect(html).not.toContain("<img");
     expect(html).not.toContain("<script");
     expect(html).not.toContain("onerror");
+    expect(html).toContain("<p>Text</p>");
   });
 });
 
@@ -77,41 +78,13 @@ describe("Markdown images", () => {
     expect(second.html).toContain('src="/newsletter/2/image/cover.png"');
   });
 
-  it("optimizes and defers Markdown and trusted HTML images", async () => {
-    let { html } = await processMarkdown(`
-![Markdown image](/blog-images/social-background.png)
-
-![Reference image][reference]
-
-[reference]: /blog-images/social-background.png
-
-<img src="/blog-images/social-background.png" alt="HTML image" />
-`);
-
-    let images = [...html.matchAll(/<img\b(?:[^"'<>]|"[^"]*"|'[^']*')*>/g)].map(
-      (match) => match[0],
-    );
-    let imageAsset = await getBlogImageAsset(
-      "/blog-images/social-background.png",
-    );
-    expect(imageAsset.fullSrc).not.toContain("transform=");
-    expect(images.length).toBe(3);
-    for (let image of images) {
-      expect(image).toContain('src="/assets/blog-images/');
-      expect(image).toContain("transform=webp-1600");
-      expect(image).toContain("srcset=");
-      expect(image).toContain("sizes=");
-      expect(image).toContain('width="2400"');
-      expect(image).toContain('height="1256"');
-      expect(image).toContain(`data-full-src="${imageAsset.fullSrc}"`);
-      expect(image).toContain('loading="lazy"');
-      expect(image).toContain('decoding="async"');
-    }
-  });
-
-  it("gives raw HTML images, including nested ones, the same attributes as Markdown images", async () => {
+  it("optimizes Markdown, reference, and nested raw HTML images identically without touching code blocks", async () => {
     let { html } = await processMarkdown(`
 ![Alt](/blog-images/social-background.png)
+
+![Alt][reference]
+
+[reference]: /blog-images/social-background.png
 
 <figure>
   <p><img src="/blog-images/social-background.png" alt="Alt"></p>
@@ -122,6 +95,11 @@ let image = "<img src='/blog-images/social-background.png'>";
 \`\`\`
 `);
 
+    let imageAsset = await getBlogImageAsset(
+      "/blog-images/social-background.png",
+    );
+    expect(imageAsset.fullSrc).not.toContain("transform=");
+
     let images = [...html.matchAll(/<img\b[^>]*>/g)].map((match) =>
       Object.fromEntries(
         [...match[0].matchAll(/([\w-]+)="([^"]*)"/g)].map(([, name, value]) => [
@@ -130,9 +108,21 @@ let image = "<img src='/blog-images/social-background.png'>";
         ]),
       ),
     );
-    expect(images.length).toBe(2);
+
+    expect(images.length).toBe(3);
+    expect(images[0]).toEqual({
+      alt: "Alt",
+      "data-full-src": imageAsset.fullSrc!,
+      decoding: "async",
+      height: "1256",
+      loading: "lazy",
+      sizes: "(min-width: 768px) 768px, 100vw",
+      src: imageAsset.src,
+      srcset: imageAsset.srcSet!,
+      width: "2400",
+    });
     expect(images[1]).toEqual(images[0]);
-    expect(images[0].srcset).toContain("transform=webp-480");
+    expect(images[2]).toEqual(images[0]);
     expect(html).toContain('data-code-block=""');
   });
 });
