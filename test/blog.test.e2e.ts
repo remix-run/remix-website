@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { createTestServer } from "remix/node-fetch-server/test";
-import { describe, it } from "remix/test";
+import { afterAll, beforeAll, describe, it } from "remix/test";
 
 import { createAppRouter } from "../app/router.ts";
 import { routes } from "../app/routes.ts";
@@ -15,10 +15,22 @@ async function markPage(page: Page) {
 }
 
 describe("Blog", () => {
+  let server: Awaited<ReturnType<typeof createTestServer>>;
+  let sharedServer: { baseUrl: string; close(): Promise<void> };
+
+  beforeAll(async () => {
+    server = await createTestServer(swallowAbortErrors(createAppRouter()));
+    sharedServer = { baseUrl: server.baseUrl, close: async () => {} };
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
+
   it("delivers one correctly sized priority hero request on mobile", async (t) => {
-    let handler = swallowAbortErrors(createAppRouter());
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     let cdp = await page.context().newCDPSession(page);
+    t.after(() => cdp.detach().catch(() => {}));
     await cdp.send("Emulation.setDeviceMetricsOverride", {
       width: 412,
       height: 823,
@@ -68,11 +80,8 @@ describe("Blog", () => {
   });
 
   it("relative internal links in rendered markdown use client navigation", async (t) => {
-    let handler = swallowAbortErrors(createAppRouter());
-    let page = await t.serve(await createTestServer(handler));
-    await page.goto(routes.blog.post.href({ slug: "faster-lazy-loading" }), {
-      timeout: 30_000,
-    });
+    let page = await t.serve(sharedServer);
+    await page.goto(routes.blog.post.href({ slug: "faster-lazy-loading" }));
 
     let marker = await markPage(page);
     let link = page.locator('main a[href^="/blog/"]').first();

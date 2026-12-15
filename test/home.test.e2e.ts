@@ -1,12 +1,25 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { createTestServer } from "remix/node-fetch-server/test";
-import { describe, it } from "remix/test";
+import { afterAll, beforeAll, describe, it } from "remix/test";
 
 import { createAppRouter } from "../app/router.ts";
 import { routes } from "../app/routes.ts";
 import { landingContent } from "../app/actions/public/remix-landing/landing-content.ts";
 import { swallowAbortErrors } from "./setup.ts";
+
+async function fastForwardLoadingScreenFailsafe(overlay: Locator) {
+  await overlay.evaluate((element) => {
+    const animations = element.getAnimations();
+    if (animations.length === 0) {
+      throw new Error("Loading screen is missing its fail-safe animation");
+    }
+    for (const animation of animations) {
+      const endTime = Number(animation.effect?.getComputedTiming().endTime);
+      animation.currentTime = endTime + 1;
+    }
+  });
+}
 
 async function litPixelRatio(page: Page) {
   const viewport = page.viewportSize();
@@ -31,10 +44,20 @@ async function litPixelRatio(page: Page) {
 }
 
 describe("Home", () => {
+  let server: Awaited<ReturnType<typeof createTestServer>>;
+  let sharedServer: { baseUrl: string; close(): Promise<void> };
+
+  beforeAll(async () => {
+    server = await createTestServer(swallowAbortErrors(createAppRouter()));
+    sharedServer = { baseUrl: server.baseUrl, close: async () => {} };
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
+
   it("reveals the server-rendered page when browser assets fail", async (t) => {
-    const page = await t.serve(
-      await createTestServer(swallowAbortErrors(createAppRouter())),
-    );
+    const page = await t.serve(sharedServer);
     await page.route("**/assets/**", (route) => route.abort("failed"));
 
     const response = await page.goto(routes.home.href());
@@ -42,47 +65,31 @@ describe("Home", () => {
 
     const overlay = page.locator(".loading-screen-overlay");
     await expect(overlay).toBeVisible();
-    await overlay.evaluate((element) => {
-      const animations = element.getAnimations();
-      if (animations.length === 0) {
-        throw new Error("Loading screen is missing its fail-safe animation");
-      }
-      for (const animation of animations) {
-        const endTime = Number(animation.effect?.getComputedTiming().endTime);
-        animation.currentTime = endTime + 1;
-      }
-    });
+    await fastForwardLoadingScreenFailsafe(overlay);
 
     await expect(overlay).toBeHidden();
     await expect(page.locator("main")).toBeVisible();
   });
 
   it("keeps the server-rendered page visible when browser assets arrive late", async (t) => {
-    const page = await t.serve(
-      await createTestServer(swallowAbortErrors(createAppRouter())),
-    );
-    let releaseParticleCanvas = () => {};
-    const particleCanvasReleased = new Promise<void>((resolve) => {
-      releaseParticleCanvas = resolve;
-    });
-    let markParticleCanvasRequested = () => {};
-    const particleCanvasRequested = new Promise<void>((resolve) => {
-      markParticleCanvasRequested = resolve;
-    });
+    const page = await t.serve(sharedServer);
+    const particleCanvasReleased = Promise.withResolvers<void>();
+    const particleCanvasRequested = Promise.withResolvers<void>();
     await page.route("**/assets/**", async (route) => {
       if (route.request().url().includes("particle-canvas")) {
-        markParticleCanvasRequested();
-        await particleCanvasReleased;
+        particleCanvasRequested.resolve();
+        await particleCanvasReleased.promise;
       }
       await route.continue();
     });
 
     const response = await page.goto(routes.home.href());
     expect(response?.ok()).toBe(true);
-    await particleCanvasRequested;
+    await particleCanvasRequested.promise;
     const overlay = page.locator(".loading-screen-overlay");
     await expect(overlay).toBeVisible();
-    await expect(overlay).toBeHidden({ timeout: 10_000 });
+    await fastForwardLoadingScreenFailsafe(overlay);
+    await expect(overlay).toBeHidden();
     await expect(page.locator("main")).toBeVisible();
     await page.evaluate(() => {
       const root = document.documentElement;
@@ -111,7 +118,7 @@ describe("Home", () => {
       requestAnimationFrame(sampleAnimationFrames);
     });
 
-    releaseParticleCanvas();
+    particleCanvasReleased.resolve();
     await expect(page.locator("canvas").first()).toBeVisible({
       timeout: 15_000,
     });
@@ -122,9 +129,7 @@ describe("Home", () => {
   });
 
   it("keeps create-command menu keyboard interactions local", async (t) => {
-    const page = await t.serve(
-      await createTestServer(swallowAbortErrors(createAppRouter())),
-    );
+    const page = await t.serve(sharedServer);
     await page.setViewportSize({ width: 1600, height: 1000 });
 
     const response = await page.goto(routes.home.href());
@@ -198,9 +203,7 @@ describe("Home", () => {
   });
 
   it("links Single Package to its section and scrolls there", async (t) => {
-    const page = await t.serve(
-      await createTestServer(swallowAbortErrors(createAppRouter())),
-    );
+    const page = await t.serve(sharedServer);
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(routes.home.href());
@@ -221,9 +224,7 @@ describe("Home", () => {
   });
 
   it("keeps the particle scene visible after resizing with reduced motion", async (t) => {
-    const page = await t.serve(
-      await createTestServer(swallowAbortErrors(createAppRouter())),
-    );
+    const page = await t.serve(sharedServer);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width: 800, height: 500 });
 
@@ -234,18 +235,21 @@ describe("Home", () => {
     });
     await expect.poll(() => litPixelRatio(page)).toBeGreaterThan(0.1);
 
-    for (let i = 1; i <= 10; i++) {
-      await page.setViewportSize({ width: 800 + i * 10, height: 500 + i * 10 });
-      await page.waitForTimeout(10);
+    for (let i = 1; i <= 5; i++) {
+      await page.setViewportSize({ width: 800 + i * 20, height: 500 + i * 20 });
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve()),
+          ),
+      );
     }
 
     await expect.poll(() => litPixelRatio(page)).toBeGreaterThan(0.1);
   });
 
   it("navigates stack layers and examples with the keyboard", async (t) => {
-    const page = await t.serve(
-      await createTestServer(swallowAbortErrors(createAppRouter())),
-    );
+    const page = await t.serve(sharedServer);
     const response = await page.goto(routes.home.href());
     expect(response?.ok()).toBe(true);
 

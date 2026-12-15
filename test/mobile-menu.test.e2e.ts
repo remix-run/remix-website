@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { createTestServer } from "remix/node-fetch-server/test";
-import { describe, it } from "remix/test";
+import { afterAll, beforeAll, describe, it } from "remix/test";
 
 import { createAppRouter } from "../app/router.ts";
 import { routes } from "../app/routes.ts";
@@ -35,9 +35,20 @@ function mobileMenuToggle(page: Page) {
 }
 
 describe("Mobile menu", () => {
+  let server: Awaited<ReturnType<typeof createTestServer>>;
+  let sharedServer: { baseUrl: string; close(): Promise<void> };
+
+  beforeAll(async () => {
+    server = await createTestServer(swallowAbortErrors(createAppRouter()));
+    sharedServer = { baseUrl: server.baseUrl, close: async () => {} };
+  });
+
+  afterAll(async () => {
+    await server.close();
+  });
+
   it("keeps the shared header responsive and inside the viewport", async (t) => {
-    let handler = swallowAbortErrors(createAppRouter());
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     await page.setViewportSize({ width: 320, height: 844 });
     await page.goto(routes.blog.index.href());
 
@@ -82,8 +93,7 @@ describe("Mobile menu", () => {
   });
 
   it("mobile menu links navigate", async (t) => {
-    let handler = swallowAbortErrors(createAppRouter());
-    let page = await t.serve(await createTestServer(handler));
+    let page = await t.serve(sharedServer);
     await gotoMobileMenuPage(page);
 
     let marker = await markPage(page);
