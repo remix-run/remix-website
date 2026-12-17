@@ -3,7 +3,7 @@ let isNonProduction = process.env.NODE_ENV !== "production";
 
 const DOCUMENT = {
   "Cache-Control": "public, max-age=0, must-revalidate",
-  "Surrogate-Control": "max-age=300, stale-while-revalidate=604800",
+  "Surrogate-Control": "max-age=3600, stale-while-revalidate=604800",
   "Surrogate-Key": "documents",
 } as const;
 

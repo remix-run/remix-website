@@ -576,6 +576,12 @@
     }
   }
 
+  .md-prose > p:has(> img:only-child) > img:not([width]):not([height]) {
+    width: 100%;
+    height: auto;
+    aspect-ratio: auto 16 / 9;
+  }
+
   @media (min-width: 768px) {
     .md-prose > p img {
       border-radius: 0.75rem;

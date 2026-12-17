@@ -48,7 +48,7 @@ describe("home route", () => {
       "public, max-age=0, must-revalidate",
     );
     expect(response.headers.get("Surrogate-Control")).toBe(
-      "max-age=300, stale-while-revalidate=604800",
+      "max-age=3600, stale-while-revalidate=604800",
     );
     expect(response.headers.get("Surrogate-Key")).toBe("documents");
 
@@ -56,9 +56,7 @@ describe("home route", () => {
     expect(html).toContain(
       'name="description" content="The fully-stacked web framework"',
     );
-    expect(html).toContain(
-      '<source media="(prefers-reduced-motion: reduce)" srcset="/landing/remix-runner-static.png" type="image/png"',
-    );
+    expect(html).not.toContain("loading-screen-overlay");
 
     let fontPreloadLinks = [...html.matchAll(/<link[^>]+>/g)]
       .map((match) => match[0])

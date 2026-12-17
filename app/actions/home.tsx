@@ -1,6 +1,5 @@
 import { css, type Handle } from "remix/component";
 import { RemixLandingEnhancements } from "./public/remix-landing/landing-enhancements.tsx";
-import { RUNNER_AVIF_SRC } from "./public/remix-landing/runner-media.ts";
 import { colors } from "./public/remix-landing/styles/tokens.ts";
 import { Document } from "../ui/document.tsx";
 import { routes } from "../routes.ts";
@@ -31,14 +30,6 @@ export function HomePage(handle: Handle<HomePageProps>) {
           type: "text/markdown",
         },
         { kind: "link", rel: "describedby", href: routes.llms.href() },
-        {
-          kind: "link",
-          rel: "preload",
-          as: "image",
-          href: RUNNER_AVIF_SRC,
-          type: "image/avif",
-          fetchpriority: "high",
-        },
         { kind: "meta", property: "og:type", content: "website" },
         {
           kind: "meta",

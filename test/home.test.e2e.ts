@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { createTestServer } from "remix/node-fetch-server/test";
 import { afterAll, beforeAll, describe, it } from "remix/test";
@@ -7,19 +7,6 @@ import { createAppRouter } from "../app/router.ts";
 import { routes } from "../app/routes.ts";
 import { landingContent } from "../app/actions/public/remix-landing/landing-content.ts";
 import { swallowAbortErrors } from "./setup.ts";
-
-async function fastForwardLoadingScreenFailsafe(overlay: Locator) {
-  await overlay.evaluate((element) => {
-    const animations = element.getAnimations();
-    if (animations.length === 0) {
-      throw new Error("Loading screen is missing its fail-safe animation");
-    }
-    for (const animation of animations) {
-      const endTime = Number(animation.effect?.getComputedTiming().endTime);
-      animation.currentTime = endTime + 1;
-    }
-  });
-}
 
 async function litPixelRatio(page: Page) {
   const viewport = page.viewportSize();
@@ -56,22 +43,18 @@ describe("Home", () => {
     await server.close();
   });
 
-  it("reveals the server-rendered page when browser assets fail", async (t) => {
+  it("keeps the server-rendered page immediately visible when browser assets fail", async (t) => {
     const page = await t.serve(sharedServer);
     await page.route("**/assets/**", (route) => route.abort("failed"));
 
     const response = await page.goto(routes.home.href());
     expect(response?.ok()).toBe(true);
 
-    const overlay = page.locator(".loading-screen-overlay");
-    await expect(overlay).toBeVisible();
-    await fastForwardLoadingScreenFailsafe(overlay);
-
-    await expect(overlay).toBeHidden();
     await expect(page.locator("main")).toBeVisible();
+    await expect(page.locator("h1").first()).toBeVisible();
   });
 
-  it("keeps the server-rendered page visible when browser assets arrive late", async (t) => {
+  it("keeps the server-rendered page visible while particle canvas arrives late", async (t) => {
     const page = await t.serve(sharedServer);
     const particleCanvasReleased = Promise.withResolvers<void>();
     const particleCanvasRequested = Promise.withResolvers<void>();
@@ -86,46 +69,14 @@ describe("Home", () => {
     const response = await page.goto(routes.home.href());
     expect(response?.ok()).toBe(true);
     await particleCanvasRequested.promise;
-    const overlay = page.locator(".loading-screen-overlay");
-    await expect(overlay).toBeVisible();
-    await fastForwardLoadingScreenFailsafe(overlay);
-    await expect(overlay).toBeHidden();
     await expect(page.locator("main")).toBeVisible();
-    await page.evaluate(() => {
-      const root = document.documentElement;
-      root.dataset.loadingScreenReappeared = "false";
-      const checkOverlay = () => {
-        const element = document.querySelector(".loading-screen-overlay");
-        if (!element) return;
-        const style = getComputedStyle(element);
-        if (
-          style.display !== "none" &&
-          style.visibility !== "hidden" &&
-          Number(style.opacity) > 0
-        ) {
-          root.dataset.loadingScreenReappeared = "true";
-        }
-      };
-      new MutationObserver(checkOverlay).observe(root, {
-        attributes: true,
-        childList: true,
-        subtree: true,
-      });
-      const sampleAnimationFrames = () => {
-        checkOverlay();
-        requestAnimationFrame(sampleAnimationFrames);
-      };
-      requestAnimationFrame(sampleAnimationFrames);
-    });
+    await expect(page.locator("h1").first()).toBeVisible();
 
     particleCanvasReleased.resolve();
     await expect(page.locator("canvas").first()).toBeVisible({
       timeout: 15_000,
     });
-    await expect(overlay).toBeHidden();
-    expect(
-      await page.locator("html").getAttribute("data-loading-screen-reappeared"),
-    ).toBe("false");
+    await expect(page.locator("main")).toBeVisible();
   });
 
   it("keeps create-command menu keyboard interactions local", async (t) => {
@@ -134,9 +85,6 @@ describe("Home", () => {
 
     const response = await page.goto(routes.home.href());
     expect(response?.ok()).toBe(true);
-    await expect(page.locator(".loading-screen-overlay")).toBeHidden({
-      timeout: 10_000,
-    });
 
     const scrollY = await page.evaluate(() => window.scrollY);
     const trigger = page.getByRole("button", {
@@ -207,7 +155,6 @@ describe("Home", () => {
     await page.setViewportSize({ width: 1600, height: 1000 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto(routes.home.href());
-    await expect(page.locator(".loading-screen-overlay")).toBeHidden();
 
     const link = page.getByRole("link", {
       name: "Single Package",
