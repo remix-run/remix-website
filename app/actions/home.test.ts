@@ -48,7 +48,7 @@ describe("home route", () => {
       "public, max-age=0, must-revalidate",
     );
     expect(response.headers.get("Surrogate-Control")).toBe(
-      "max-age=300, stale-while-revalidate=604800",
+      "max-age=3600, stale-while-revalidate=604800",
     );
     expect(response.headers.get("Surrogate-Key")).toBe("documents");
 

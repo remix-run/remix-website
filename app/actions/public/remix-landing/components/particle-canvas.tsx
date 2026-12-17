@@ -2,7 +2,12 @@ import { css, ref, type Handle } from "remix/component";
 import { Matrix4, Vector3 } from "three";
 import { setDesiredCameraInto } from "../engine/camera-transition.ts";
 import { Engine } from "../engine/engine.ts";
-import { IDLE_AFTER_MS, nextRenderDeadline } from "../engine/frame-governor.ts";
+import {
+  ACTIVE_MAX_FPS,
+  IDLE_AFTER_MS,
+  MOBILE_ACTIVE_MAX_FPS,
+  nextRenderDeadline,
+} from "../engine/frame-governor.ts";
 import { MouseSim } from "../engine/mouse-sim.ts";
 import { PausableClock } from "../engine/pausable-clock.ts";
 import { ParticleSystem } from "../engine/particles.ts";
@@ -69,13 +74,30 @@ function buildInitialControls(preset: Preset): number[] {
   return controls;
 }
 
+function isCoarsePointerDevice(): boolean {
+  return window.matchMedia("(pointer: coarse)").matches;
+}
+
 function adaptiveParticleCount(base: number): number {
+  if (isCoarsePointerDevice()) {
+    return Math.round(base / 4);
+  }
   const nav = navigator as Navigator & { deviceMemory?: number };
   const lowEnd =
-    window.matchMedia("(pointer: coarse)").matches ||
-    (nav.hardwareConcurrency || 8) <= 4 ||
-    (nav.deviceMemory ?? 8) <= 4;
+    (nav.hardwareConcurrency || 8) <= 4 || (nav.deviceMemory ?? 8) <= 4;
   return lowEnd ? Math.round(base / 2) : base;
+}
+
+function yieldToMain(): Promise<void> {
+  const scheduler = (
+    globalThis as typeof globalThis & {
+      scheduler?: { yield?: () => Promise<void> };
+    }
+  ).scheduler;
+  if (typeof scheduler?.yield === "function") {
+    return scheduler.yield();
+  }
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 const DRIVE_INDEX = presets.findIndex((preset) => preset.name === "Drive");
@@ -116,7 +138,11 @@ export function ParticleCanvas(handle: Handle<ParticleCanvasProps>) {
   let introFinished = false;
   let frozenTime: number | null = null;
   const rotationClock = new PausableClock();
+  let initStarted = false;
   let initFailed = false;
+  const activeMaxFps = isCoarsePointerDevice()
+    ? MOBILE_ACTIVE_MAX_FPS
+    : ACTIVE_MAX_FPS;
   const desiredCameraPos = new Vector3();
   const desiredCameraTarget = new Vector3();
   const scratchViewProj = new Matrix4();
@@ -280,8 +306,11 @@ export function ParticleCanvas(handle: Handle<ParticleCanvasProps>) {
     }
   }
 
-  function maybeInit() {
-    if (initFailed || engine || !containerEl || !canvasEl) return;
+  async function maybeInit() {
+    if (initStarted || initFailed || engine || !containerEl || !canvasEl) {
+      return;
+    }
+    initStarted = true;
 
     try {
       const settings = handle.props.brandGradientMode
@@ -289,6 +318,14 @@ export function ParticleCanvas(handle: Handle<ParticleCanvasProps>) {
         : DEFAULT_SETTINGS;
       engine = new Engine();
       engine.init(canvasEl, containerEl, settings);
+
+      // Yield between heavy WebGL setup phases so user taps/scrolls on mobile
+      // are not blocked by one long initialization task.
+      await yieldToMain();
+      if (handle.signal.aborted || !engine) {
+        disposeScene();
+        return;
+      }
 
       const particleCount = adaptiveParticleCount(settings.particleCount);
       restBaker = new RestBaker(engine.renderer, particleCount);
@@ -323,6 +360,12 @@ export function ParticleCanvas(handle: Handle<ParticleCanvasProps>) {
       // a real sampler. step() in animate() updates this every frame.
       particles.setDispTexture(mouseSim.getDispTexture());
 
+      await yieldToMain();
+      if (handle.signal.aborted || !engine || !restBaker) {
+        disposeScene();
+        return;
+      }
+
       startTime = performance.now() / 1000;
       lastActivityAt = performance.now();
       setDesiredCameraInto(
@@ -352,6 +395,13 @@ export function ParticleCanvas(handle: Handle<ParticleCanvasProps>) {
         0,
         0,
       );
+
+      await yieldToMain();
+      if (handle.signal.aborted || !engine) {
+        disposeScene();
+        return;
+      }
+
       // Compile the particle RawShaderMaterial up front so the first
       // `composer.render()` doesn't pay for the GLSL3 link/upload during
       // the intro frame. Three otherwise compiles materials lazily on first
@@ -390,7 +440,12 @@ export function ParticleCanvas(handle: Handle<ParticleCanvasProps>) {
         renderWasIdle = idle;
         renderDeadline = 0;
       }
-      const nextDeadline = nextRenderDeadline(now, renderDeadline, idle);
+      const nextDeadline = nextRenderDeadline(
+        now,
+        renderDeadline,
+        idle,
+        activeMaxFps,
+      );
       if (nextDeadline === null) {
         frameId = requestAnimationFrame(animate);
         return;
@@ -723,9 +778,9 @@ export function ParticleCanvas(handle: Handle<ParticleCanvasProps>) {
       syncModelTextures();
     }
 
-    if (!engine && !initFailed) {
+    if (!initStarted && !engine && !initFailed) {
       handle.queueTask(() => {
-        maybeInit();
+        void maybeInit();
       });
     }
 

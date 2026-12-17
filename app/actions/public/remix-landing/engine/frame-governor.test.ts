@@ -1,8 +1,12 @@
 import { expect } from "remix/assert";
 import { describe, it } from "remix/test";
-import { nextRenderDeadline } from "./frame-governor.ts";
+import { MOBILE_ACTIVE_MAX_FPS, nextRenderDeadline } from "./frame-governor.ts";
 
-function renderedFramesPerSecond(refreshHz: number, idle: boolean): number {
+function renderedFramesPerSecond(
+  refreshHz: number,
+  idle: boolean,
+  activeMaxFps?: number,
+): number {
   const tickMs = 1000 / refreshHz;
   let deadlineMs = 0;
   let rendered = 0;
@@ -11,6 +15,7 @@ function renderedFramesPerSecond(refreshHz: number, idle: boolean): number {
       (tick + 1) * tickMs,
       deadlineMs,
       idle,
+      activeMaxFps,
     );
     if (nextDeadline !== null) {
       deadlineMs = nextDeadline;
@@ -38,6 +43,11 @@ describe("nextRenderDeadline", () => {
     expect(renderedFramesPerSecond(60, true)).toBe(30);
     expect(renderedFramesPerSecond(90, true)).toBe(30);
     expect(renderedFramesPerSecond(120, true)).toBe(30);
+  });
+
+  it("supports a lower active cap for mobile devices", () => {
+    expect(renderedFramesPerSecond(60, false, MOBILE_ACTIVE_MAX_FPS)).toBe(30);
+    expect(renderedFramesPerSecond(120, false, MOBILE_ACTIVE_MAX_FPS)).toBe(30);
   });
 
   it("tolerates slightly early animation-frame timestamps", () => {
