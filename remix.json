@@ -14,7 +14,7 @@
       "public/authors/**",
       "public/blog-images/**"
     ],
-    "allowPackages": ["@remix-run/ui", "remix", "three", "fathom-client"],
+    "allowPackages": ["@remix-run/ui", "remix", "three"],
     "denyFiles": ["app/**/*.test.*"],
     "files": {
       "extensions": [

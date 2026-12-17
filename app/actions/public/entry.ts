@@ -5,9 +5,6 @@ import {
 } from "remix/multiple-import-maps-polyfill";
 import { defaultResolveFrame, run } from "remix/component";
 import { DOCUMENT_REDIRECT_HEADER } from "./document-redirect.ts";
-import { initFathomAnalytics } from "./fathom.ts";
-
-initFathomAnalytics();
 
 let app = run({
   async loadModule(src, exportName) {
