@@ -24,9 +24,6 @@ importers:
       emoji-regex:
         specifier: 10.6.0
         version: 10.6.0
-      fathom-client:
-        specifier: 3.7.2
-        version: 3.7.2
       feed:
         specifier: 4.2.2
         version: 4.2.2
@@ -2339,12 +2336,6 @@ packages:
         integrity: sha512-fjquC59cD7CyW6urNXK0FBufkZcoiGG80wTuPujX590cB5Ttln20E2UB4S/WARVqhXffZl2LNgS+gQdPIIim/g==,
       }
 
-  fathom-client@3.7.2:
-    resolution:
-      {
-        integrity: sha512-sWtaNivhg7uwp/q1bUuIiNj4LeQZMEZ5NXXFFpZ8le4uDedAfQG84gPOdYehtVXbl+1yX2s8lmXZ2+IQ9a/xxA==,
-      }
-
   feed@4.2.2:
     resolution:
       {
@@ -4484,8 +4475,6 @@ snapshots:
   eslint-visitor-keys@5.0.1: {}
 
   extend@3.0.2: {}
-
-  fathom-client@3.7.2: {}
 
   feed@4.2.2:
     dependencies:
