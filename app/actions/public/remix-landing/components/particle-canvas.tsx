@@ -50,15 +50,6 @@ const shellStyles = css({
   inset: "0",
   zIndex: "5",
   pointerEvents: "none",
-  opacity: "0",
-  transition: "opacity 600ms ease-out",
-  "@media (prefers-reduced-motion: reduce)": {
-    transition: "none",
-  },
-});
-
-const shellVisibleStyles = css({
-  opacity: "1",
 });
 
 const canvasStyles = css({
@@ -128,6 +119,7 @@ type ParticleCanvasProps = {
   morphValueRef: { current: number };
   interactionPausedRef: { current: boolean };
   modelData: (ModelData | undefined)[];
+  onFirstFrame: () => Promise<void>;
   onError: (error: unknown) => void;
 };
 
@@ -141,7 +133,7 @@ export function ParticleCanvas(handle: Handle<ParticleCanvasProps>) {
   const appliedModelSlots = new Set<number>();
   let frameId = 0;
   let startTime = 0;
-  let hasFirstFrame = false;
+  let reveal: Promise<void> | null = null;
   let introStartTime: number | null = null;
   let introFinished = false;
   let frozenTime: number | null = null;
@@ -770,13 +762,11 @@ export function ParticleCanvas(handle: Handle<ParticleCanvasProps>) {
       particles.setDisplacementEnabled(displacementActive);
 
       engine.render(visualTime);
-      if (!hasFirstFrame) {
-        hasFirstFrame = true;
-        introStartTime = performance.now() / 1000 - startTime;
+      reveal ??= handle.props.onFirstFrame().then(() => {
         if (!handle.signal.aborted) {
-          handle.update();
+          introStartTime = performance.now() / 1000 - startTime;
         }
-      }
+      });
       frameId = requestAnimationFrame(animate);
     }
 
@@ -799,7 +789,6 @@ export function ParticleCanvas(handle: Handle<ParticleCanvasProps>) {
         aria-hidden="true"
         mix={[
           shellStyles,
-          hasFirstFrame ? shellVisibleStyles : undefined,
           ref((node) => {
             containerEl = node;
           }),

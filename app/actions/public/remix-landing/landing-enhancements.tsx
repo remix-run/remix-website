@@ -1,6 +1,11 @@
 import { clientEntry, css, type Handle } from "remix/component";
 import { PresetGlow } from "./components/preset-glow.tsx";
 import { LandingNav } from "./components/landing-nav.tsx";
+import {
+  LoadingScreen,
+  LOADING_SCREEN_FAILSAFE_MS,
+  type LoadingScreenStatus,
+} from "./components/loading-screen.tsx";
 import { ScrollLogo } from "./components/scroll-logo.tsx";
 import { SectionNav } from "./components/section-nav.tsx";
 import { PackageLogos } from "./components/package-logos.tsx";
@@ -32,24 +37,15 @@ const topFadeGradientStyles = css({
 });
 
 const BRAND_CYCLE_TICK_MS = 100;
-const PARTICLE_IDLE_TIMEOUT_MS = 300;
+const LOADING_SCREEN_MIN_VISIBLE_MS = 750;
 
 type ParticleCanvasComponent =
   typeof import("./components/particle-canvas.tsx").ParticleCanvas;
 
-function scheduleParticleLoad(callback: () => void, signal: AbortSignal) {
-  if (typeof window.requestIdleCallback === "function") {
-    const idleId = window.requestIdleCallback(callback, {
-      timeout: PARTICLE_IDLE_TIMEOUT_MS,
-    });
-    signal.addEventListener("abort", () => window.cancelIdleCallback(idleId), {
-      once: true,
-    });
-    return;
-  }
-
-  const timerId = setTimeout(callback, 0);
-  signal.addEventListener("abort", () => clearTimeout(timerId), { once: true });
+function loadingScreenIsHidden(overlay: Element | null) {
+  if (!overlay) return false;
+  const style = getComputedStyle(overlay);
+  return style.display === "none" || style.visibility === "hidden";
 }
 
 export let RemixLandingEnhancements = clientEntry(
@@ -64,6 +60,16 @@ export let RemixLandingEnhancements = clientEntry(
     };
     let ParticleCanvas: ParticleCanvasComponent | null = null;
     let particleCanvasLoad: Promise<void> | null = null;
+    let loadingScreenDismissal: Promise<void> | null = null;
+    let loadingScreenFailsafeTimer: ReturnType<typeof setTimeout> | null = null;
+    let loadingScreenStatus: LoadingScreenStatus =
+      typeof document !== "undefined" &&
+      (performance.now() >= LOADING_SCREEN_FAILSAFE_MS ||
+        loadingScreenIsHidden(
+          document.querySelector(".loading-screen-overlay"),
+        ))
+        ? "skipped"
+        : "visible";
     const morphValueRef = { current: 0 };
     const scrollYRef = { current: 0 };
     const activeIndexRef = { current: 0 };
@@ -142,6 +148,68 @@ export let RemixLandingEnhancements = clientEntry(
       requestNearbyModels();
     }
 
+    function clearLoadingScreenFailsafe() {
+      if (loadingScreenFailsafeTimer !== null) {
+        clearTimeout(loadingScreenFailsafeTimer);
+        loadingScreenFailsafeTimer = null;
+      }
+    }
+
+    function skipLoadingScreen() {
+      loadingScreenStatus = "skipped";
+      clearLoadingScreenFailsafe();
+      return handle.update();
+    }
+
+    function dismissLoadingScreen() {
+      return (loadingScreenDismissal ??= (async () => {
+        const overlay = document.querySelector(".loading-screen-overlay");
+        if (!overlay) return;
+
+        if (loadingScreenIsHidden(overlay)) {
+          await skipLoadingScreen();
+          return;
+        }
+
+        const animation = overlay.querySelector("picture")?.getAnimations()[0];
+        let visibleMs = LOADING_SCREEN_MIN_VISIBLE_MS;
+        if (animation) {
+          const now = Number(document.timeline.currentTime ?? 0);
+          const start = Number(animation.startTime ?? now);
+          const delay = Number(animation.effect?.getTiming().delay ?? 0);
+          visibleMs = now - start - delay;
+        }
+
+        if (visibleMs < 0) {
+          loadingScreenStatus = "skipped";
+          await handle.update();
+          return;
+        }
+
+        const remainingMs = LOADING_SCREEN_MIN_VISIBLE_MS - visibleMs;
+        if (remainingMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, remainingMs));
+        }
+        if (handle.signal.aborted) return;
+
+        // The CSS or JS fail-safe may have elapsed while this task was waiting.
+        if (
+          loadingScreenStatus !== "visible" ||
+          loadingScreenIsHidden(overlay)
+        ) {
+          await skipLoadingScreen();
+          return;
+        }
+
+        loadingScreenStatus = "dismissed";
+        clearLoadingScreenFailsafe();
+        const signal = await handle.update();
+        if (signal.aborted) return;
+
+        await overlay.getAnimations()[0]?.finished.catch(() => {});
+      })());
+    }
+
     function loadParticleCanvas() {
       particleCanvasLoad ??= import("./components/particle-canvas.tsx")
         .then((module) => {
@@ -149,12 +217,14 @@ export let RemixLandingEnhancements = clientEntry(
         })
         .catch((error: unknown) => {
           console.error(error);
+          void dismissLoadingScreen();
         });
       return particleCanvasLoad;
     }
 
     function markParticleCanvasFailed(error: unknown) {
       console.error(error);
+      void dismissLoadingScreen();
     }
 
     // Advance the paused CSS animation at 10Hz instead of display refresh.
@@ -174,6 +244,21 @@ export let RemixLandingEnhancements = clientEntry(
     handle.queueTask((signal) => {
       if (signal.aborted || handle.signal.aborted) return;
 
+      if (loadingScreenStatus === "visible") {
+        loadingScreenFailsafeTimer = setTimeout(
+          () => {
+            loadingScreenFailsafeTimer = null;
+            if (!handle.signal.aborted && loadingScreenStatus === "visible") {
+              void skipLoadingScreen();
+            }
+          },
+          Math.max(0, LOADING_SCREEN_FAILSAFE_MS - performance.now()),
+        );
+        handle.signal.addEventListener("abort", clearLoadingScreenFailsafe, {
+          once: true,
+        });
+      }
+
       try {
         isHydrated = true;
         // Subscribe first so scroll state is fresh when the reduced-motion
@@ -181,12 +266,9 @@ export let RemixLandingEnhancements = clientEntry(
         landingScroll.subscribe(syncToScroll, handle.signal);
         initReducedMotion(handle.signal, () => handle.update());
         startBrandCycle();
-        scheduleParticleLoad(() => {
-          if (handle.signal.aborted) return;
-          void loadParticleCanvas().then(() => {
-            if (!handle.signal.aborted) handle.update();
-          });
-        }, handle.signal);
+        void loadParticleCanvas().then(() => {
+          if (!handle.signal.aborted) handle.update();
+        });
 
         listenForKonamiCode(() => {
           brandMode = !brandMode;
@@ -197,37 +279,42 @@ export let RemixLandingEnhancements = clientEntry(
       } catch (error) {
         isHydrated = false;
         console.error(error);
+        void dismissLoadingScreen();
       }
     });
 
     return () => {
-      if (!isHydrated) return null;
-
       return (
-        <div mix={[appStyles]}>
-          <PackageLogos />
-          {ParticleCanvas ? (
-            <ParticleCanvas
-              brandGradientMode={brandMode}
-              morphValueRef={morphValueRef}
-              interactionPausedRef={interactionPausedRef}
-              modelData={modelData}
-              onError={markParticleCanvasFailed}
-            />
+        <>
+          <LoadingScreen status={loadingScreenStatus} />
+          {isHydrated ? (
+            <div mix={[appStyles]}>
+              <PackageLogos />
+              {ParticleCanvas ? (
+                <ParticleCanvas
+                  brandGradientMode={brandMode}
+                  morphValueRef={morphValueRef}
+                  interactionPausedRef={interactionPausedRef}
+                  modelData={modelData}
+                  onFirstFrame={dismissLoadingScreen}
+                  onError={markParticleCanvasFailed}
+                />
+              ) : null}
+              <PresetGlow
+                morphValueRef={morphValueRef}
+                brandGradientMode={brandMode}
+              />
+              <ScrollLogo />
+              <div mix={[topFadeGradientStyles]} />
+              <LandingNav
+                activeIndexRef={activeIndexRef}
+                totalSections={presets.length}
+                onJump={landingScroll.jumpToPreset}
+                scrollYRef={scrollYRef}
+              />
+            </div>
           ) : null}
-          <PresetGlow
-            morphValueRef={morphValueRef}
-            brandGradientMode={brandMode}
-          />
-          <ScrollLogo />
-          <div mix={[topFadeGradientStyles]} />
-          <LandingNav
-            activeIndexRef={activeIndexRef}
-            totalSections={presets.length}
-            onJump={landingScroll.jumpToPreset}
-            scrollYRef={scrollYRef}
-          />
-        </div>
+        </>
       );
     };
   },

@@ -56,7 +56,9 @@ describe("home route", () => {
     expect(html).toContain(
       'name="description" content="The fully-stacked web framework"',
     );
-    expect(html).not.toContain("loading-screen-overlay");
+    expect(html).toContain(
+      '<source media="(prefers-reduced-motion: reduce)" srcset="/landing/remix-runner-static.png" type="image/png"',
+    );
 
     let fontPreloadLinks = [...html.matchAll(/<link[^>]+>/g)]
       .map((match) => match[0])
