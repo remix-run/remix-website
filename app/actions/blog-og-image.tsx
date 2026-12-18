@@ -76,8 +76,9 @@ export function createBlogOgImageAction(
       });
     }
 
-    // Strip extra query strings so cache-busting parameters cannot force
-    // distinct CDN cache entries or repeated origin work.
+    // Redirect query-string requests to the canonical path so cache-busting
+    // params cannot force origin renders. Edge deduplication of the 301 itself
+    // can be added via a Fastly `vcl_recv` query-stripping rule.
     let requestUrl = new URL(request.url);
     if (requestUrl.search !== "") {
       return redirect(routes.blogOgImage.href({ slug }), {
@@ -137,7 +138,9 @@ export async function warmBlogOgImage(slug: string): Promise<boolean> {
     defaultOgImageCache,
     generateOgImagePng,
   );
-  return png !== null;
+  if (png === null) return false;
+  // Confirm the cache actually retained the file (not silently skipped for size/quota).
+  return (await defaultOgImageCache.get(key)) !== null;
 }
 
 async function loadOrRenderOgImagePng(

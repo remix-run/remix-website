@@ -127,6 +127,9 @@ describe("Blog OG image route", () => {
     expect(redirected.headers.get("Cache-Control")).toBe(
       "public, max-age=86400",
     );
+    expect(redirected.headers.get("Surrogate-Key")).toBe(
+      CACHE.DOCUMENT["Surrogate-Key"],
+    );
     expect(renderCalls).toBe(0);
     expect(fetchMock.mock.callCount()).toBe(0);
 
@@ -138,13 +141,18 @@ describe("Blog OG image route", () => {
     expect(renderCalls).toBe(1);
   });
 
-  it("deduplicates concurrent renders and reuses PNGs persisted in the file cache", async (t) => {
+  it("deduplicates concurrent renders, retries after failure, and reuses persisted PNGs", async (t) => {
+    let errorSpy = t.mock.method(console, "error", () => {});
     let cacheDir = mkdtempSync(path.join(os.tmpdir(), "og-image-cache-test-"));
     t.after(() => {
       rmSync(cacheDir, { recursive: true, force: true });
     });
 
     let pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+    let resolveStarted!: () => void;
+    let renderStarted = new Promise<void>((resolve) => {
+      resolveStarted = resolve;
+    });
     let resolveRender!: (bytes: Uint8Array) => void;
     let renderPromise = new Promise<Uint8Array>((resolve) => {
       resolveRender = resolve;
@@ -158,6 +166,10 @@ describe("Blog OG image route", () => {
         cache: createFsFileCache({ directory: cacheDir }),
         renderPng: () => {
           renderCalls++;
+          if (renderCalls === 1) {
+            return Promise.reject(new Error("transient render failure"));
+          }
+          resolveStarted();
           return renderPromise;
         },
       }),
@@ -167,7 +179,15 @@ describe("Blog OG image route", () => {
       routes.blogOgImage.href({ slug: "remix-v2" }),
       "https://remix.run",
     );
+
+    // Failed renders return an uncacheable 500 and do not wedge subsequent requests.
+    let failed = await firstRouter.fetch(url);
+    expect(failed.status).toBe(500);
+    expect(failed.headers.get("Cache-Control")).toBe(CACHE.PRIVATE);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+
     let firstRequest = firstRouter.fetch(url);
+    await renderStarted;
     let secondRequest = firstRouter.fetch(url);
     resolveRender(pngBytes);
 
@@ -181,7 +201,7 @@ describe("Blog OG image route", () => {
     expect(new Uint8Array(await secondResponse.arrayBuffer())).toEqual(
       pngBytes,
     );
-    expect(renderCalls).toBe(1);
+    expect(renderCalls).toBe(2);
 
     // A fresh router pointed at the same directory serves from disk without rendering.
     let restartedRouter = createRouteTestRouter();
@@ -201,6 +221,6 @@ describe("Blog OG image route", () => {
     expect(new Uint8Array(await cachedResponse.arrayBuffer())).toEqual(
       pngBytes,
     );
-    expect(renderCalls).toBe(1);
+    expect(renderCalls).toBe(2);
   });
 });
