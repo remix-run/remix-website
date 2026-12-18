@@ -3,7 +3,11 @@ import path from "node:path";
 import { describe, it } from "remix/test";
 import { expect } from "remix/assert";
 
-import { getBlogPost, getBlogPostListings } from "./blog.ts";
+import {
+  getBlogPost,
+  getBlogPostListings,
+  getRawBlogPostMarkdown,
+} from "./blog.ts";
 
 describe("blog data", () => {
   it("formats date-only frontmatter in UTC", async () => {
@@ -46,5 +50,22 @@ imageAlt: Test image
 
     writeFileSync(postPath, post("After edit"));
     expect((await getBlogPost(slug)).title).toBe("After edit");
+  });
+
+  it("treats Object.prototype property names as missing posts", async () => {
+    for (let slug of ["toString", "constructor", "__proto__"]) {
+      let postError = await getBlogPost(slug).catch((error) => error);
+      expect(postError).toBeInstanceOf(Response);
+      expect((postError as Response).status).toBe(404);
+
+      let rawError: unknown;
+      try {
+        getRawBlogPostMarkdown(slug);
+      } catch (error) {
+        rawError = error;
+      }
+      expect(rawError).toBeInstanceOf(Response);
+      expect((rawError as Response).status).toBe(404);
+    }
   });
 });

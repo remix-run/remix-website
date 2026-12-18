@@ -9,6 +9,14 @@ import {
   type Middleware,
   type MiddlewareContext,
 } from "remix/router";
+import {
+  FormDataParseError,
+  MaxFilesExceededError,
+  MaxFileSizeExceededError,
+  MaxHeaderSizeExceededError,
+  MaxPartsExceededError,
+  MaxTotalSizeExceededError,
+} from "remix/form-data-parser";
 import { formData } from "remix/middleware/form-data";
 import { logger } from "remix/middleware/logger";
 
@@ -19,6 +27,7 @@ import { rootPublicFiles } from "./middleware/root-public-files.ts";
 import { securityHeaders } from "./middleware/security-headers.ts";
 import { createRedirectRoutes, loadRedirectsFromFile } from "./redirects.ts";
 import { routes } from "./routes.ts";
+import { CACHE } from "./utils/cache-control.ts";
 
 import rootController from "./actions/controller.tsx";
 import blogController from "./actions/blog/controller.tsx";
@@ -60,6 +69,38 @@ let ignoreChromeDevToolsRequest: Middleware = (context, next) => {
   return next();
 };
 
+let handleFormDataErrors: Middleware = async (_context, next) => {
+  try {
+    return await next();
+  } catch (error) {
+    if (
+      error instanceof MaxTotalSizeExceededError ||
+      error instanceof MaxFileSizeExceededError ||
+      error instanceof MaxFilesExceededError ||
+      error instanceof MaxPartsExceededError ||
+      error instanceof MaxHeaderSizeExceededError
+    ) {
+      return new Response("Payload Too Large", {
+        status: 413,
+        headers: {
+          "Cache-Control": CACHE.PRIVATE,
+          "Content-Type": "text/plain; charset=utf-8",
+        },
+      });
+    }
+    if (error instanceof FormDataParseError) {
+      return new Response("Bad Request", {
+        status: 400,
+        headers: {
+          "Cache-Control": CACHE.PRIVATE,
+          "Content-Type": "text/plain; charset=utf-8",
+        },
+      });
+    }
+    throw error;
+  }
+};
+
 function createAppMiddleware() {
   return createMiddleware(
     securityHeaders(),
@@ -85,7 +126,16 @@ function createAppMiddleware() {
       skipLocalhost: shouldBypassLoopbackRateLimit,
       skip: (context) => shouldSkipRateLimit(context.url.pathname),
     }),
-    formData(),
+    handleFormDataErrors,
+    // Forms on this site only submit small text fields; disallow file uploads
+    // and bound total body memory well below the 41 MiB parser default.
+    formData({
+      maxFiles: 0,
+      maxFileSize: 4 * 1024,
+      maxHeaderSize: 4 * 1024,
+      maxParts: 32,
+      maxTotalSize: 16 * 1024,
+    }),
     asyncContext(),
     loadAssetEntry(),
     renderMiddleware,

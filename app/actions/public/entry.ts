@@ -35,8 +35,14 @@ let app = run({
           let res = await fetch(url, init);
           let documentRedirect = res.headers.get(DOCUMENT_REDIRECT_HEADER);
           if (documentRedirect) {
-            window.location.assign(new URL(documentRedirect, res.url).href);
-            return new Response(null);
+            let destination = new URL(documentRedirect, res.url);
+            if (
+              destination.protocol === "https:" ||
+              destination.protocol === "http:"
+            ) {
+              window.location.assign(destination.href);
+              return new Response(null);
+            }
           }
           if (
             !options?.target &&

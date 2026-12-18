@@ -200,6 +200,8 @@ describe("Newsletter subscribe route", () => {
       "https://api.convertkit.com/v3/forms/1334747/subscribe",
     );
     expect(requests[0].init?.method).toBe("POST");
+    expect(requests[0].init?.redirect).toBe("error");
+    expect(requests[0].init?.signal).toBeInstanceOf(AbortSignal);
     expect(new Headers(requests[0].init?.headers).get("Content-Type")).toBe(
       "application/json; charset=utf-8",
     );

@@ -202,6 +202,7 @@ async function subscribeToNewsletter(
     process.env.CONVERTKIT_API_URL ?? "https://api.convertkit.com/v3";
   let formId = process.env.CONVERTKIT_FORM_ID ?? "1334747";
 
+  let timeoutSignal = AbortSignal.timeout(10_000);
   let response = await fetch(`${apiUrl}/forms/${formId}/subscribe`, {
     method: "POST",
     headers: {
@@ -212,7 +213,8 @@ async function subscribeToNewsletter(
       email,
       tags,
     }),
-    signal,
+    redirect: "error",
+    signal: signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal,
   });
 
   if (!response.ok) {

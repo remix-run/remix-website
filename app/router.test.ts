@@ -84,6 +84,9 @@ describe("app router", () => {
     );
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
     expect(response.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    expect(response.headers.get("Cross-Origin-Opener-Policy")).toBe(
+      "same-origin",
+    );
     expect(response.headers.get("Referrer-Policy")).toBe(
       "strict-origin-when-cross-origin",
     );
@@ -229,6 +232,49 @@ describe("app router", () => {
 
     let crossOrigin = await postTheme({ Origin: "https://example.com" });
     expect(crossOrigin.status).toBe(403);
+  });
+
+  it("rejects oversized form payloads and file uploads with 413", async () => {
+    let oversized = await router.fetch(
+      new Request(new URL(routes.jam.y2026.theme.href(), "http://localhost"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Sec-Fetch-Site": "same-origin",
+        },
+        body: `theme=${"a".repeat(20 * 1024)}`,
+      }),
+    );
+    expect(oversized.status).toBe(413);
+    expect(oversized.headers.get("Cache-Control")).toBe("private, no-store");
+
+    let fileBody = new FormData();
+    fileBody.set(
+      "upload",
+      new File(["hello"], "test.txt", { type: "text/plain" }),
+    );
+    let fileUpload = await router.fetch(
+      new Request(new URL(routes.jam.y2026.theme.href(), "http://localhost"), {
+        method: "POST",
+        headers: { "Sec-Fetch-Site": "same-origin" },
+        body: fileBody,
+      }),
+    );
+    expect(fileUpload.status).toBe(413);
+    expect(fileUpload.headers.get("Cache-Control")).toBe("private, no-store");
+
+    let malformed = await router.fetch(
+      new Request(new URL(routes.jam.y2026.theme.href(), "http://localhost"), {
+        method: "POST",
+        headers: {
+          "Content-Type": "multipart/form-data; boundary=broken",
+          "Sec-Fetch-Site": "same-origin",
+        },
+        body: "--broken\r\nnot-a-valid-multipart-body",
+      }),
+    );
+    expect(malformed.status).toBe(400);
+    expect(malformed.headers.get("Cache-Control")).toBe("private, no-store");
   });
 });
 

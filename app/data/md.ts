@@ -428,11 +428,34 @@ function getBlogImageProperties(
   return next;
 }
 
+const MAX_HIGHLIGHT_LINE = 10_000;
+const MAX_HIGHLIGHT_LINES = 1_000;
+
 function parseLineHighlights(param: string | null) {
   if (!param) return [];
   let range = param.match(/^\[(.+)\]$/);
   if (!range) return [];
-  return rangeParser(range[1]);
+  // Reject huge numeric ranges before `parse-numeric-range` expands them into
+  // an array in memory.
+  let tokens = range[1].split(",");
+  if (tokens.length > MAX_HIGHLIGHT_LINES) return [];
+  for (let token of tokens) {
+    let bounds = token
+      .trim()
+      .match(/^(\d+)(?:(?:-|\.\.\.?|[\u2025\u2026\u22ef])(\d+))?$/);
+    if (!bounds) return [];
+    let start = Number(bounds[1]);
+    let end = bounds[2] ? Number(bounds[2]) : start;
+    if (
+      start > MAX_HIGHLIGHT_LINE ||
+      end > MAX_HIGHLIGHT_LINE ||
+      Math.abs(end - start) > MAX_HIGHLIGHT_LINES
+    ) {
+      return [];
+    }
+  }
+  let expanded = rangeParser(range[1]);
+  return expanded.length <= MAX_HIGHLIGHT_LINES ? expanded : [];
 }
 
 // The theme actually stores #FFFF${base-16-color-id} because vscode-textmate

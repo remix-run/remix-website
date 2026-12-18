@@ -103,13 +103,6 @@ export async function renderJam2026Page({
     ticketCheckout ??= createTicketCheckout({ product: null });
   }
 
-  // Never let a shared cache store a response that hands out a Set-Cookie.
-  let headers = new SuperHeaders({
-    cacheControl: discount.setCookie ? CACHE.PRIVATE : cacheControl,
-    vary: ["Cookie", "x-remix-target", "x-remix-ssr-frame"],
-  });
-  if (discount.setCookie) headers.append("Set-Cookie", discount.setCookie);
-
   // The modal frame needs the photos only to open one; the page always shows
   // them.
   let photos =
@@ -120,6 +113,14 @@ export async function renderJam2026Page({
     photo === undefined ? undefined : findPhotoViewerState(photos, photo);
   // An unknown photo still renders the page, just without the viewer.
   if (photo !== undefined && !photoViewer) status = 404;
+
+  // Never let a shared cache store error responses or a response with Set-Cookie.
+  let headers = new SuperHeaders({
+    cacheControl:
+      discount.setCookie || status >= 400 ? CACHE.PRIVATE : cacheControl,
+    vary: ["Cookie", "x-remix-target", "x-remix-ssr-frame"],
+  });
+  if (discount.setCookie) headers.append("Set-Cookie", discount.setCookie);
 
   let responseInit = { status, headers };
 
