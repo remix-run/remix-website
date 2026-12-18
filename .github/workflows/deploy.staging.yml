@@ -10,6 +10,9 @@ on:
       - "scripts/**"
       - "README.md"
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -43,6 +46,7 @@ jobs:
     name: 🚀 Deploy
     runs-on: ubuntu-latest
     needs: [test]
+    environment: staging
     steps:
       - name: ⬇️ Checkout repo
         uses: actions/checkout@v6

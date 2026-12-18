@@ -8,6 +8,9 @@ on:
       - "scripts/**"
       - "README.md"
 
+permissions:
+  contents: read
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -41,6 +44,7 @@ jobs:
     name: 🚀 Deploy
     runs-on: ubuntu-latest
     needs: [test]
+    environment: production
     steps:
       - name: ⬇️ Checkout repo
         uses: actions/checkout@v6
@@ -58,8 +62,12 @@ jobs:
     name: 🧹 Purge CDN
     runs-on: ubuntu-latest
     needs: [deploy]
+    environment: production
     steps:
       - name: 🧹 Purge documents and public files
+        env:
+          FASTLY_API_TOKEN: ${{ secrets.FASTLY_API_TOKEN }}
+          FASTLY_SERVICE_ID: ${{ secrets.FASTLY_SERVICE_ID }}
         run: |
           # A second key purge closes Fastly's edge/shield propagation race.
           for attempt in 1 2; do
@@ -67,8 +75,8 @@ jobs:
               curl --fail-with-body --silent --show-error \
                 --request POST \
                 --header "Accept: application/json" \
-                --header "Fastly-Key: ${{ secrets.FASTLY_API_TOKEN }}" \
-                "https://api.fastly.com/service/${{ secrets.FASTLY_SERVICE_ID }}/purge/$key"
+                --header "Fastly-Key: $FASTLY_API_TOKEN" \
+                "https://api.fastly.com/service/$FASTLY_SERVICE_ID/purge/$key"
             done
 
             if [ "$attempt" -eq 1 ]; then
