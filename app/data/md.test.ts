@@ -61,6 +61,20 @@ describe("Untrusted Markdown", () => {
     expect(html).not.toContain("onerror");
     expect(html).toContain("<p>Text</p>");
   });
+
+  it("ignores oversized code-fence line ranges while highlighting normal ranges", async () => {
+    let oversized = await processMarkdown(
+      "```js lines=[1-100000000]\nlet a = 1\n```\n\n```js lines=[1..100000000]\nlet b = 2\n```",
+      { allowHtml: false },
+    );
+    expect(oversized.html).not.toContain('data-highlight="true"');
+
+    let normal = await processMarkdown(
+      "```js lines=[1…3]\nlet a = 1\nlet b = 2\nlet c = 3\n```",
+      { allowHtml: false },
+    );
+    expect(normal.html).toContain('data-highlight="true"');
+  });
 });
 
 describe("Markdown images", () => {

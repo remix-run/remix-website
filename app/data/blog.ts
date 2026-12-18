@@ -33,10 +33,11 @@ export async function getBlogPost(slug: string): Promise<BlogPost> {
     if (cached) return cached;
   }
 
-  let contents = getPostContentsBySlug()[slug];
-  if (!contents) {
+  let posts = getPostContentsBySlug();
+  if (!Object.hasOwn(posts, slug)) {
     throw new Response("Not Found", { status: 404, statusText: "Not Found" });
   }
+  let contents = posts[slug];
 
   let result = await processMarkdown(contents);
   let { attributes, html } = result;
@@ -131,10 +132,11 @@ export function getBlogPostOgData(slug: string): BlogPostOgData | null {
 }
 
 export function getRawBlogPostMarkdown(slug: string): string {
-  let contents = getPostContentsBySlug()[slug];
-  if (!contents) {
+  let posts = getPostContentsBySlug();
+  if (!Object.hasOwn(posts, slug)) {
     throw new Response("Not Found", { status: 404, statusText: "Not Found" });
   }
+  let contents = posts[slug];
   return contents;
 }
 

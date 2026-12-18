@@ -419,10 +419,13 @@ describe("Remix Jam 2026 photo routes", () => {
     );
 
     expect(unknown.status).toBe(404);
+    expect(unknown.headers.get("Cache-Control")).toBe(CACHE.PRIVATE);
     expect(await unknown.text()).not.toContain('role="dialog"');
     expect(invalid.status).toBe(400);
+    expect(invalid.headers.get("Cache-Control")).toBe(CACHE.PRIVATE);
     expect(await invalid.text()).not.toContain('role="dialog"');
     expect(unsafe.status).toBe(400);
+    expect(unsafe.headers.get("Cache-Control")).toBe(CACHE.PRIVATE);
     expect(await unsafe.text()).not.toContain('role="dialog"');
   });
 
