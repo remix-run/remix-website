@@ -1,15 +1,21 @@
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import * as os from "node:os";
 import path from "node:path";
 import getEmojiRegex from "emoji-regex";
+import { createFsFileCache, type FileCache } from "remix/assets";
+import { redirect } from "remix/response/redirect";
+import { createAction } from "remix/router";
 import satori from "satori";
 import sharp from "sharp";
-import { createAction } from "remix/router";
 import {
   getBlogPostOgData,
   type BlogAuthor,
   type BlogPostOgData,
 } from "../data/blog.ts";
 import { routes } from "../routes.ts";
+import { CACHE } from "../utils/cache-control.ts";
 
 type OgNode = {
   type: string;
@@ -20,44 +26,179 @@ type OgNode = {
   };
 };
 
-export let blogOgImageAction = createAction(
-  routes.blogOgImage,
-  async ({ params }) => {
-    let post = params.slug ? getBlogPostOgData(params.slug) : null;
-    if (!post) {
+let ogImageCacheDirectory =
+  process.env.OG_IMAGE_CACHE_DIR ?? createProcessOgImageCacheDirectory();
+
+let defaultOgImageCache = createFsFileCache({
+  directory: ogImageCacheDirectory,
+  maxEntries: 256,
+  maxFileSize: 4 * 1024 * 1024,
+  maxTotalSize: 64 * 1024 * 1024,
+});
+
+export function createBlogOgImageAction(
+  options: {
+    cache?: FileCache;
+    renderPng?: (post: BlogPostOgData) => Promise<Uint8Array | null>;
+  } = {},
+) {
+  let cache = options.cache ?? defaultOgImageCache;
+  let renderPng = options.renderPng ?? generateOgImagePng;
+  let pendingRenders = new Map<string, Promise<Uint8Array | null>>();
+
+  async function getOrCreatePng(
+    slug: string,
+    post: BlogPostOgData,
+  ): Promise<Uint8Array | null> {
+    let key = createOgImageCacheKey(slug, post);
+    let pending = pendingRenders.get(key);
+    if (pending) return pending;
+
+    let task = loadOrRenderOgImagePng(key, post, cache, renderPng).finally(
+      () => {
+        pendingRenders.delete(key);
+      },
+    );
+    pendingRenders.set(key, task);
+    return task;
+  }
+
+  return createAction(routes.blogOgImage, async ({ params, request }) => {
+    let slug = params.slug;
+    let post = slug ? getBlogPostOgData(slug) : null;
+    if (!slug || !post) {
       return new Response("Not Found", {
         status: 404,
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        headers: {
+          "Cache-Control": CACHE.PRIVATE,
+          "Content-Type": "text/plain; charset=utf-8",
+        },
       });
     }
 
-    let pngData;
+    // Strip extra query strings so cache-busting parameters cannot force
+    // distinct CDN cache entries or repeated origin work.
+    let requestUrl = new URL(request.url);
+    if (requestUrl.search !== "") {
+      return redirect(routes.blogOgImage.href({ slug }), {
+        status: 301,
+        headers: {
+          "Cache-Control": `public, max-age=${60 * 60 * 24}`,
+          "Surrogate-Key": CACHE.DOCUMENT["Surrogate-Key"],
+        },
+      });
+    }
+
+    let pngData: Uint8Array | null;
     try {
-      let svg = await createOgImageSVG(post);
-      if (svg === null) {
-        return new Response("Not Found", {
-          status: 404,
-          headers: { "Content-Type": "text/plain; charset=utf-8" },
-        });
-      }
-      pngData = await renderSvgToPng(svg);
+      pngData = await getOrCreatePng(slug, post);
     } catch (error) {
       console.error(error);
       return new Response("Failed to generate image", {
         status: 500,
-        headers: { "Content-Type": "text/plain; charset=utf-8" },
+        headers: {
+          "Cache-Control": CACHE.PRIVATE,
+          "Content-Type": "text/plain; charset=utf-8",
+        },
+      });
+    }
+
+    if (pngData === null) {
+      return new Response("Not Found", {
+        status: 404,
+        headers: {
+          "Cache-Control": CACHE.PRIVATE,
+          "Content-Type": "text/plain; charset=utf-8",
+        },
       });
     }
 
     return new Response(Uint8Array.from(pngData), {
       headers: {
         "Content-Type": "image/png",
-        "Cache-Control": `max-age=${60 * 60 * 24}`,
+        "Cache-Control": `public, max-age=${60 * 60 * 24}`,
+        "Surrogate-Control": "max-age=86400, stale-while-revalidate=604800",
+        "Surrogate-Key": CACHE.DOCUMENT["Surrogate-Key"],
         "Content-Security-Policy": "default-src 'none'; sandbox",
       },
     });
-  },
-);
+  });
+}
+
+export let blogOgImageAction = createBlogOgImageAction();
+
+export async function warmBlogOgImage(slug: string): Promise<boolean> {
+  let post = getBlogPostOgData(slug);
+  if (!post) return false;
+  let key = createOgImageCacheKey(slug, post);
+  let png = await loadOrRenderOgImagePng(
+    key,
+    post,
+    defaultOgImageCache,
+    generateOgImagePng,
+  );
+  return png !== null;
+}
+
+async function loadOrRenderOgImagePng(
+  key: string,
+  post: BlogPostOgData,
+  cache: FileCache,
+  renderPng: (post: BlogPostOgData) => Promise<Uint8Array | null>,
+): Promise<Uint8Array | null> {
+  try {
+    let cached = await cache.get(key);
+    if (cached) {
+      return new Uint8Array(await cached.arrayBuffer());
+    }
+  } catch (error) {
+    console.error("[og-image] Failed to read cache:", error);
+  }
+
+  let pngData = await renderPng(post);
+  if (pngData === null) return null;
+
+  try {
+    await cache.put(
+      key,
+      new File([Uint8Array.from(pngData)], `${key}.png`, { type: "image/png" }),
+    );
+  } catch (error) {
+    console.error("[og-image] Failed to write cache:", error);
+  }
+
+  return pngData;
+}
+
+async function generateOgImagePng(
+  post: BlogPostOgData,
+): Promise<Uint8Array | null> {
+  let svg = await createOgImageSVG(post);
+  if (svg === null) return null;
+  return renderSvgToPng(svg);
+}
+
+function createOgImageCacheKey(slug: string, post: BlogPostOgData): string {
+  return createHash("sha256")
+    .update(
+      JSON.stringify({
+        slug,
+        title: post.title,
+        dateDisplay: post.dateDisplay,
+        ogImage: post.ogImage ?? null,
+        authors: post.authors,
+      }),
+    )
+    .digest("hex");
+}
+
+function createProcessOgImageCacheDirectory(): string {
+  let directory = mkdtempSync(path.join(os.tmpdir(), "remix-website-og-"));
+  process.once("exit", () => {
+    rmSync(directory, { recursive: true, force: true });
+  });
+  return directory;
+}
 
 async function createOgImageSVG(post: BlogPostOgData): Promise<string | null> {
   let ogImage = post.ogImage;

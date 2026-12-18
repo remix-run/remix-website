@@ -35,12 +35,13 @@ COPY public ./public
 COPY server.ts warm-image-cache.ts tsconfig.json remix.json _redirects package.json ./
 COPY data ./data
 
-# Resize blog images at build time so new machines don't do it in their first
-# requests. The cache only ships with the image it was built from, so a fixed
-# key can't go stale.
+# Resize blog images and render OG images at build time so new machines don't
+# do it in their first requests. The caches only ship with the image they were
+# built from, so fixed keys can't go stale.
 ENV ASSET_FILE_CACHE_DIR="/remixapp/.asset-cache"
 ENV ASSET_FILE_CACHE_KEY="image"
-RUN install -d -o node -g node "$ASSET_FILE_CACHE_DIR"
+ENV OG_IMAGE_CACHE_DIR="/remixapp/.og-image-cache"
+RUN install -d -o node -g node "$ASSET_FILE_CACHE_DIR" "$OG_IMAGE_CACHE_DIR"
 
 USER node
 RUN node --import remix/node-tsx warm-image-cache.ts

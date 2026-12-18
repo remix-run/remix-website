@@ -3,6 +3,7 @@
 // cache made a fresh machine resize every blog image inside its first /blog
 // request (~20s on one shared CPU). This uses the same functions the blog
 // routes call, so the cache keys match what production renders.
+import { warmBlogOgImage } from "./app/actions/blog-og-image.tsx";
 import { getBlogPost, getBlogPostListings } from "./app/data/blog.ts";
 import { assets } from "./app/utils/assets.ts";
 import {
@@ -31,6 +32,9 @@ for (let { slug } of listings) {
     getBlogImageAsset(post.image),
     ...post.authors.map((author) => getAuthorImageAsset(author.avatar)),
   ]);
+  if (!(await warmBlogOgImage(slug))) {
+    console.error(`Failed to warm OG image for "${slug}"`);
+  }
 }
 
 await assets.close();
