@@ -21,9 +21,16 @@ function screenScale(width: number): number {
 }
 
 const MAX_PIXEL_RATIO = 1.5;
+const CONSTRAINED_MOBILE_MAX_PIXEL_RATIO = 1;
 const BLOOM_RESOLUTION_SCALE = 0.5;
 const LIVE_RESIZE_INTERVAL_MS = 1000 / 30;
 const RESIZE_SETTLE_MS = 100;
+
+function isConstrainedMobileDevice(): boolean {
+  if (!window.matchMedia("(pointer: coarse)").matches) return false;
+  const { deviceMemory } = navigator as Navigator & { deviceMemory?: number };
+  return typeof deviceMemory === "number" && deviceMemory <= 4;
+}
 
 class HalfResolutionBloomPass extends UnrealBloomPass {
   override setSize(width: number, height: number) {
@@ -99,8 +106,11 @@ export class Engine {
         "EXT_color_buffer_float is not supported; skipping particle scene",
       );
     }
+    const maxPixelRatio = isConstrainedMobileDevice()
+      ? CONSTRAINED_MOBILE_MAX_PIXEL_RATIO
+      : MAX_PIXEL_RATIO;
     this.renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO),
+      Math.min(window.devicePixelRatio, maxPixelRatio),
     );
     this.clearColor.set(settings.backgroundColor);
     this.renderer.setClearColor(this.clearColor);
