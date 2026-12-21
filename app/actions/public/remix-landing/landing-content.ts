@@ -148,10 +148,4 @@ export const packageRunners = [
     icon: "/landing/package-runner-bun.svg",
     command: `bunx remix new ${landingContent.projectDirectory}`,
   },
-  {
-    value: "deno",
-    label: "Deno",
-    icon: "/landing/package-runner-deno.svg",
-    command: `deno run -A npm:remix new ${landingContent.projectDirectory}`,
-  },
 ] as const;
