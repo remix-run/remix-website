@@ -3,6 +3,7 @@ primary_region = "iad"
 
 kill_signal = "SIGINT"
 kill_timeout = 5
+swap_size_mb = 512
 
 [experimental]
   allowed_public_ports = []
@@ -42,3 +43,8 @@ kill_timeout = 5
     protocol = "http"
     timeout = "2s"
     tls_skip_verify = false
+
+[[vm]]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1
